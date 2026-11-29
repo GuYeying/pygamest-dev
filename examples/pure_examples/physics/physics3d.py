@@ -28,12 +28,12 @@ async def main():
             phys.ColliderBuilder3D("ball", radius=0.22, translation=(-0.9, 0, 0), density=2.0),
         ]))
 
-    # ── 斜坡（圆角方块转 20°）+ 从坡顶滚下的球 ──────────────────────
-    world.insert(phys.RigidBodyBuilder3D("fixed", translation=(-1.4, 0.75, 0.0),
-                                         rotation=(0, 0, -0.35)),
-                 phys.ColliderBuilder3D("round_cuboid", hx=1.4, hy=0.08, hz=0.8,
+    # ── 斜坡（圆角方块绕 x 倾斜，朝后墙倾）+ 从坡顶滚下的球 ────────────
+    world.insert(phys.RigidBodyBuilder3D("fixed", translation=(-1.4, 0.75, -0.6),
+                                         rotation=(0.35, 0, 0)),
+                 phys.ColliderBuilder3D("round_cuboid", hx=0.6, hy=0.08, hz=1.4,
                                         border_radius=0.06))
-    world.insert(phys.RigidBodyBuilder3D("dynamic", translation=(-2.2, 1.9, 0.0)),
+    world.insert(phys.RigidBodyBuilder3D("dynamic", translation=(-1.4, 1.9, 0.3)),
                  phys.ColliderBuilder3D("ball", radius=0.25, friction=0.35))
 
     # ── 道闸：立柱 + 抬杆，绕 z 轴转；先锁死，按 2 电动抬杆 ────────────
@@ -108,6 +108,7 @@ async def main():
             t.draw_debug_3d(renderer, sink)
         pygame.display.flip()
         await pygame.tasks.yield_now()
+
 
 
 
