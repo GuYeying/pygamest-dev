@@ -1,7 +1,8 @@
 # gui_input_test —— egui 已绑定接口全覆盖 + 输入链自检（桌面 / 手机同一份）：
 # 上半段 = 输入链自检（点击坐标命中 / 第一下不丢 / 点外失焦 / 软键盘时机）
-# 下半段 = 滚动区里逐个走完全部 31 个 ui.* 方法 + 模块级 set_theme /
-#          style_override / style_reset / set_font_scale / wants_* 回显
+# 下半段 = 滚动区里逐个走完全部 31 个 ui.* 方法，外加上一批新接的模块级
+#          range_slider/date_picker 之外那六个：set_theme / style_override /
+#          style_reset / set_font_scale / set_scale / scale() 回显
 # 用法：① 靶条里快速连点，按下数应等于命中数；② 打字后直接点按钮，第一下生效；
 #       ③ 点框外焦点头手、手机键盘当场收；④ 滚动区把每个控件都碰一遍看回显。
 # 退出：ESC / 关窗。
@@ -152,7 +153,7 @@ class Hud(egui.UiBase):
         ui.separator()
 
         # ── 主题族（模块级）──
-        ui.small_heading("主题：set_theme / style_override / style_reset / set_font_scale")
+        ui.small_heading("主题：set_theme / style_override / style_reset / set_font_scale / set_scale")
         ui.label(f"当前主题 = {self.theme} / 字阶 = {self.font_scale:.2f}")
         with ui.horizontal():
             if ui.button("切换 dark / light"):
@@ -165,6 +166,15 @@ class Hud(egui.UiBase):
                 egui.style_reset()
         self.font_scale = ui.slider_f32("set_font_scale 字阶", self.font_scale, 1.0, 2.0)
         egui.set_font_scale(self.font_scale)
+        ui.add_space(6)
+        ui.label(f"ppp = {egui.scale():.2f}（set_scale 档位，与字阶互不替代）")
+        with ui.horizontal():
+            if ui.button("set_scale 0.8"):
+                egui.set_scale(0.8)
+            if ui.button("set_scale 1.0"):
+                egui.set_scale(1.0)
+            if ui.button("set_scale 1.2"):
+                egui.set_scale(1.2)
 
 
 async def main():
