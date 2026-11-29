@@ -1,21 +1,23 @@
 # gui_input_test —— egui 已绑定接口全覆盖 + 输入链自检（桌面 / 手机同一份）：
-# 上半段 = 输入链自检（点击坐标命中 / 第一下不丢 / 点外失焦 / 软键盘时机）
-# 下半段 = 滚动区里逐个走完全部 31 个 ui.* 方法，外加上一批新接的模块级
-#          range_slider/date_picker 之外那六个：set_theme / style_override /
-#          style_reset / set_font_scale / set_scale / scale() 回显
-# 用法：① 靶条里快速连点，按下数应等于命中数；② 打字后直接点按钮，第一下生效；
-#       ③ 点框外焦点头手、手机键盘当场收；④ 滚动区把每个控件都碰一遍看回显。
+# 分页结构（selectable 顶部标签，每页内容都短，不依赖滚动区高度）：
+#   输入链 / 文本 / 输入 / 选择 / 数值 / 颜色日期 / 布局 / 主题缩放 / 清单
+# 覆盖：31 个 ui.* 方法全量 + 模块级 set_theme / style_override / style_reset /
+#       set_font_scale / set_scale / scale() / wants_pointer / wants_keyboard
+# 输入链页：靶条连点（按下数应 = 命中数）/ 打字后点按钮第一下生效 /
+#           点框外失焦（手机键盘当场收）/ 按下坐标与画布坐标对照
 # 退出：ESC / 关窗。
 import pygame
 import pygame_gui as egui
 
 W, H = 900, 620
 TARGETS = ("①", "②", "③", "④", "⑤")
+PAGES = ("输入链", "文本", "输入", "选择", "数值", "颜色日期", "布局", "主题缩放", "清单")
 
 
 class Hud(egui.UiBase):
     def __init__(self):
         super().__init__()
+        self.page = 0
         # 输入链
         self.left = "左框：点我聚焦"
         self.right = "右框：点我聚焦"
@@ -24,7 +26,7 @@ class Hud(egui.UiBase):
         self.a = 0
         self.b = 0
         self.down = None
-        # 接口覆盖
+        # 其余页
         self.theme = "dark"
         self.font_scale = 1.0
         self.checked = True
@@ -43,14 +45,24 @@ class Hud(egui.UiBase):
         self.date = (2026, 11, 29)
 
     def draw(self, ui):
-        ui.heading("egui 接口覆盖 + 输入链")
+        ui.heading("egui 接口覆盖 + 输入链自检")
+        with ui.horizontal():
+            for i, name in enumerate(PAGES):
+                if ui.selectable(name, self.page == i):
+                    self.page = i
+                    print(f"[gui-input] page -> {name}")
+        ui.separator()
+        (self.page_link, self.page_text, self.page_input, self.page_select,
+         self.page_num, self.page_color, self.page_layout, self.page_theme,
+         self.page_list)[self.page](ui)
 
-        # ═══ 输入链自检（固定不动，方便连点）═══
+    # ── 页 0：输入链自检 ──
+    def page_link(self, ui):
         with ui.horizontal():
             self.left = ui.text_edit(self.left)
             self.right = ui.text_edit(self.right)
         ui.label(f"键盘请求 = {egui.wants_keyboard()} / 指针请求 = {egui.wants_pointer()}")
-
+        ui.separator()
         ui.label("靶条：只在这里连点，按下数应等于命中数")
         with ui.horizontal():
             for i, mark in enumerate(TARGETS):
@@ -58,7 +70,8 @@ class Hud(egui.UiBase):
                     self.hits[i] += 1
                     print(f"[gui-input] hit {mark} -> {self.hits[i]}")
         ui.label(f"按下 {self.presses} 次 / 命中 {sum(self.hits)} 次")
-
+        ui.separator()
+        ui.label("聚焦态下点按钮（第一下应生效）")
         with ui.horizontal():
             if ui.button(f"按钮 A {self.a:02d}"):
                 self.a += 1
@@ -66,53 +79,50 @@ class Hud(egui.UiBase):
             if ui.button(f"按钮 B {self.b:02d}"):
                 self.b += 1
                 print(f"[gui-input] click B -> {self.b}")
-            if self.down is None:
-                ui.label("最近按下 = 无")
-            else:
-                x, y, button = self.down
-                ui.label(f"最近按下 ({x}, {y}) b={button} → 画布 "
-                         f"({x + W // 2}, {H // 2 - y})")
-
         ui.separator()
+        if self.down is None:
+            ui.label("最近按下 = 无")
+        else:
+            x, y, button = self.down
+            ui.label(f"最近按下 e.x/e.y = ({x}, {y}) button={button}")
+            ui.label(f"换算画布坐标 = ({x + W // 2}, {H // 2 - y})")
 
-        # ═══ 全接口覆盖（滚动区，逐个碰一遍看回显）═══
-        ui.scroll_area(self.cover)
-
-    def cover(self, ui):
-        # ── 文本族 ──
-        ui.small_heading("文本：heading / small_heading / strong / label /"
-                         " monospace / colored / hyperlink")
+    # ── 页 1：文本族 ──
+    def page_text(self, ui):
         ui.heading("heading 标题")
+        ui.small_heading("small_heading 小标题")
         ui.strong("strong 加粗")
         ui.label("label 普通文本")
         ui.monospace("monospace 0O l1I")
         ui.colored("colored 彩色文本", 255, 180, 90)
         ui.hyperlink("hyperlink 超链接", "https://example.com")
         ui.separator()
+        ui.label("以上 7 个：heading / small_heading / strong / label /"
+                 " monospace / colored / hyperlink")
 
-        # ── 输入族 ──
-        ui.small_heading("输入：text_edit / password / text_edit_multiline")
+    # ── 页 2：输入族 ──
+    def page_input(self, ui):
         self.name = ui.text_edit(self.name)
-        ui.label(f"单行 = {self.name}")
+        ui.label(f"text_edit 单行 = {self.name}")
         self.password = ui.password(self.password)
-        ui.label(f"密码长度 = {len(self.password)}")
+        ui.label(f"password 长度 = {len(self.password)}")
         self.mline = ui.text_edit_multiline(self.mline)
-        ui.label(f"多行行数 = {len(self.mline.splitlines())}")
-        ui.separator()
+        ui.label(f"text_edit_multiline 行数 = {len(self.mline.splitlines())}")
 
-        # ── 选择族 ──
-        ui.small_heading("选择：checkbox / selectable / radio_group / combo_box")
+    # ── 页 3：选择族 ──
+    def page_select(self, ui):
         self.checked = ui.checkbox("checkbox 复选", self.checked)
         if ui.selectable("selectable 可选行", self.sel):
             self.sel = not self.sel
         ui.label(f"checkbox = {self.checked} / selectable = {self.sel}")
         self.mode = ui.radio_group(("简单", "普通", "困难"), self.mode)
-        self.combo = ui.combo_box("combo_box 下拉", ("方案 A", "方案 B", "方案 C"), self.combo)
-        ui.label(f"radio = {self.mode} / combo = {self.combo}")
-        ui.separator()
+        ui.label(f"radio_group 选中 = {self.mode}")
+        self.combo = ui.combo_box("combo_box 下拉", ("方案 A", "方案 B", "方案 C"),
+                                  self.combo)
+        ui.label(f"combo_box 选中 = {self.combo}")
 
-        # ── 数值族 ──
-        ui.small_heading("数值：slider / range_slider / drag / progress_bar / spinner")
+    # ── 页 4：数值族 ──
+    def page_num(self, ui):
         self.gravity = ui.slider_f32("slider_f32 重力", self.gravity, 0.0, 20.0)
         self.n = ui.slider_int("slider_int 数量", self.n, 0, 100)
         lo, hi = self.range
@@ -121,42 +131,49 @@ class Hud(egui.UiBase):
         self.n = ui.drag_int("drag_int 整数", self.n, 1, 0, 100)
         self.frac = self.frac + 0.005 if self.frac < 1.0 else 0.0
         ui.progress_bar(self.frac)
-        ui.label(f"重力 = {self.gravity:.2f} / 区间 = [{self.range[0]:.1f}, "
-                 f"{self.range[1]:.1f}] / 速度 = {self.speed:.2f} / 整数 = {self.n}")
         with ui.horizontal():
             ui.spinner(16)
             ui.label("spinner 转圈")
         ui.separator()
+        ui.label(f"重力 = {self.gravity:.2f} / 区间 = [{self.range[0]:.1f}, "
+                 f"{self.range[1]:.1f}] / 速度 = {self.speed:.2f} / 整数 = {self.n}")
 
-        # ── 颜色与日期 ──
-        ui.small_heading("颜色 / 日期：color_edit / date_picker")
+    # ── 页 5：颜色 / 日期 ──
+    def page_color(self, ui):
         r, g, b, a = self.color
         self.color = ui.color_edit(r, g, b, a)
-        ui.colored("color_edit 联动色样", r, g, b, a)
+        ui.colored("color_edit 联动色样（非预乘）", r, g, b, a)
+        ui.label(f"颜色 = {self.color}")
+        ui.separator()
         self.date = ui.date_picker(*self.date)
-        ui.label(f"颜色 = {self.color} / 日期 = {self.date[0]}-"
-                 f"{self.date[1]:02d}-{self.date[2]:02d}")
-        ui.separator()
+        ui.label(f"日期 = {self.date[0]}-{self.date[1]:02d}-{self.date[2]:02d}（点击弹框）")
 
-        # ── 布局族 ──
-        ui.small_heading("布局：horizontal / vertical / group / collapsing / add_space")
+    # ── 页 6：布局族 ──
+    def page_layout(self, ui):
+        ui.label("horizontal 横排：")
         with ui.horizontal():
-            ui.label("横排 甲")
-            ui.label("乙")
+            ui.label("甲")
+            ui.button("乙")
             ui.label("丙")
+        ui.add_space(8)
+        ui.label("vertical 竖排：")
         with ui.vertical():
-            ui.label("竖排 上")
+            ui.label("上")
             ui.label("下")
-        ui.add_space(6)
-        ui.group(lambda inner: inner.label("group 边框组"))
-        ui.collapsing("collapsing 折叠头", False, lambda inner: inner.label("折叠内容"))
         ui.separator()
+        ui.group(lambda inner: inner.label("group 边框组"))
+        ui.separator()
+        ui.collapsing("collapsing 折叠头", False,
+                      lambda inner: inner.label("展开后的内容"))
+        ui.separator()
+        ui.label("scroll_area 滚动区（10 行，能滚到底即正常）")
+        ui.scroll_area(lambda inner: [inner.label(f"滚动行 {i}") for i in range(10)])
 
-        # ── 主题族（模块级）──
-        ui.small_heading("主题：set_theme / style_override / style_reset / set_font_scale / set_scale")
+    # ── 页 7：主题 / 缩放 ──
+    def page_theme(self, ui):
         ui.label(f"当前主题 = {self.theme} / 字阶 = {self.font_scale:.2f}")
         with ui.horizontal():
-            if ui.button("切换 dark / light"):
+            if ui.button("set_theme 切换"):
                 self.theme = "light" if self.theme == "dark" else "dark"
                 egui.set_theme(self.theme)
             if ui.button("style_override 定制"):
@@ -164,9 +181,10 @@ class Hud(egui.UiBase):
                                     rounding=10.0, font_size=15.0)
             if ui.button("style_reset 归零"):
                 egui.style_reset()
+        ui.separator()
         self.font_scale = ui.slider_f32("set_font_scale 字阶", self.font_scale, 1.0, 2.0)
         egui.set_font_scale(self.font_scale)
-        ui.add_space(6)
+        ui.separator()
         ui.label(f"ppp = {egui.scale():.2f}（set_scale 档位，与字阶互不替代）")
         with ui.horizontal():
             if ui.button("set_scale 0.8"):
@@ -175,6 +193,27 @@ class Hud(egui.UiBase):
                 egui.set_scale(1.0)
             if ui.button("set_scale 1.2"):
                 egui.set_scale(1.2)
+
+    # ── 页 8：覆盖清单（纯文本，肉眼核对完整性）──
+    def page_list(self, ui):
+        ui.strong("ui.* 31 个（全页可点）")
+        ui.label("文本：heading / small_heading / strong / label / monospace /"
+                 " colored / hyperlink / separator")
+        ui.label("输入：text_edit / password / text_edit_multiline")
+        ui.label("选择：checkbox / selectable / radio_group / combo_box")
+        ui.label("数值：slider_f32 / slider_int / range_slider_f32 / drag_f32 /"
+                 " drag_int / progress_bar / spinner")
+        ui.label("颜色日期：color_edit / date_picker")
+        ui.label("布局：horizontal / vertical / add_space / group / collapsing /"
+                 " scroll_area / button")
+        ui.separator()
+        ui.strong("模块级")
+        ui.label("set_theme / style_override / style_reset / set_font_scale /"
+                 " set_scale / scale() / wants_pointer / wants_keyboard / event")
+        ui.label("init 由 set_mode(gui=True) 隐式；shutdown 靠进程退出")
+        ui.separator()
+        ui.label("未绑定（本案例测不到）：Response / Window / Modal / Grid /"
+                 " Image / Plot / Painter / interact")
 
 
 async def main():
