@@ -185,7 +185,8 @@ class Hud(egui.UiBase):
         self.font_scale = ui.slider_f32("set_font_scale 字阶", self.font_scale, 1.0, 2.0)
         egui.set_font_scale(self.font_scale)
         ui.separator()
-        ui.label(f"ppp = {egui.scale():.2f}（set_scale 档位，与字阶互不替代）")
+        ui.label(f"ppp = {egui.scale():.2f}（光栅化密度，只改清晰度不改尺寸；"
+                 f"要变大用上面的字阶）")
         with ui.horizontal():
             if ui.button("set_scale 0.8"):
                 egui.set_scale(0.8)
