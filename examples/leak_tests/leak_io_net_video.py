@@ -58,7 +58,7 @@ async def main():
     ok_v = 0
     for i in range(20):
         try:
-            v = vs.open("assets/video/bbb_10s.mp4")
+            v = vs.open("../pure_examples/assets/video/bbb_10s.mp4")
             for _ in range(12):
                 v.update(1.0 / 30.0)
                 _ = v.frame()
@@ -90,3 +90,4 @@ async def main():
                 y += 26
         pygame.display.flip()
         await pygame.tasks.yield_now()
+

@@ -2,7 +2,7 @@
 # 冻结解释器无 struct/math/file-io——全手工解码）。
 import pygame
 
-PATH = "../3dmodels/bin/arnaud_mesh.ozz"  # 随仓资产（examples/3dmodels），非本地 assets 副本
+PATH = "../pure_examples/assets/3dmodels/bin/arnaud_mesh.ozz"  # 资产在 pure_examples/assets（脚本按自身目录解析相对路径）
 
 
 async def main():
@@ -130,3 +130,4 @@ async def main():
 
     for line in try_parse(pos):
         print("[probe]  ", line)
+
