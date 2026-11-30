@@ -1,6 +1,6 @@
 [package]
 name = "pygamest-dev"
-version = "0.1.14"
+version = "0.1.15"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "pygamest-dev —— pygame 的 python（开发解释器）：pygame 全内置、零 Rust 工具链"
@@ -61,6 +61,9 @@ ozz = ["pygamest/ozz"]
 # voxel = 稀疏体素八叉树（上游 crate voxelis 25.4.0——MC 类玩法供数：
 # 体素编辑 + mesh 数组出口）
 voxel = ["pygamest/voxel"]
+# modelparse = 3D 模型解析（polysmelt 0.23——glTF 中枢：60+ 格式读成一份
+# glTF Document，吐 GLB / 平面三角面数组；dev 侧不直依 polysmelt）
+modelparse = ["pygamest/modelparse"]
 # tilemap = Tiled 编辑器地图（TMX 解析 + per-layer 渲染数组——分层
 # 着色器渲染配套）
 tilemap = ["pygamest/tilemap"]
