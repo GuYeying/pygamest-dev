@@ -37,3 +37,6 @@ fb_f3g.bmp
 # Live2D Hiyori（examples/assets/ 历来整体 ignore——本地测试用；
 # v3/Haru 随仓分发走 live2d-py 官方绑定仓同款生态惯例 + README 声明）
 examples/assets/models/
+
+# pure_examples/pygame/io.py 运行时生成的示例存档
+examples/pure_examples/pygame/io_demo.json

@@ -51,6 +51,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 }
 """
 
+IMAGE = "../../assets/cloth.png"
 
 async def main():
     screen = pygame.display.set_mode((800, 600))
@@ -74,7 +75,7 @@ async def main():
     ac = pygame.render.access()
 
     # ── 加载纹理（cloth.png → Surface → bind_group texture 槽）──
-    cloth = await pygame.image.load("cloth.png")
+    cloth = await pygame.image.load(IMAGE)
     st("cloth.png 加载", cloth is not None)
     print(f"[cube-demo] cloth.png size = {cloth.get_size()}")
 
