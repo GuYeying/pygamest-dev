@@ -1,4 +1,4 @@
-# voxel_mc_test —— pygame_voxelis 极简 MC 案例（阶段二验收样张，
+# voxel_mc_test —— pygame_voxel 极简 MC 案例（阶段二验收样张，
 # 2026-11-16 优化版）：
 # 稀疏体素地形（VoxWorld 16×16×16 体素/chunk，体素 1.0）+ rapier3d
 # 体素物理（表面 cuboid + 动态方块发射）+ 射线选择（cast_ray 命中 →
@@ -12,7 +12,7 @@
 # 交互：鼠标拖拽转向 / WASD-QE 漫游 / 左键删 / 右键放 / F 发射方块 /
 # R 重建地形 / ESC 退出。控制台 [voxel-mc] 打点逐项验证。
 import pygame
-import pygame_voxelis
+import pygame_voxel
 import pygame_physics as rp3  # noqa: 已有 rp3 别名（流体面 pp 同库）
 import pygame_physics as rp3
 
@@ -234,14 +234,14 @@ async def main():
             print("[voxel-mc] FAIL", name)
 
     # ── 体素世界（16³/chunk，体素 1.0）+ 地形 ──
-    vw = pygame_voxelis.VoxWorld(4, 16.0)
+    vw = pygame_voxel.VoxWorld(4, 16.0)
     st("VoxWorld 构造", vw is not None)
     st("voxel_size 换算", abs(vw.voxel_size() - 1.0) < 1e-5)
 
     # ── 单块顶点语义 probe（碰撞对齐证词）：体素 (0,0,0) 世界盒 =
     # [0,1]³ ≡ collider（中心 +0.5、half 0.5）——绑定层公式 chunk
     # offset + CUBE ±half_voxel + 0.5 中心偏移的落地验证 ──
-    probe = pygame_voxelis.VoxWorld(4, 16.0)
+    probe = pygame_voxel.VoxWorld(4, 16.0)
     probe.set_voxel(0, 0, 0, 1)
     pv, _pn, _pi = probe.generate_mesh()
     pmin = (min(pv[0::3]), min(pv[1::3]), min(pv[2::3]))

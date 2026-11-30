@@ -4,7 +4,7 @@
 # 所以验收第一步不是跑玩法，而是问一句"你到底带了什么"：
 #   桌宠三件套  click-through / skip-taskbar / tray
 #   多窗口      display.create_window
-#   可选模块    pygame_spine / pygame_live2d / pygame_ozz / pygame_tilemap / pygame_voxelis …
+#   可选模块    pygame_spine / pygame_live2d / pygame_ozz / pygame_tilemap / pygame_voxel …
 # 本文件只打印，不开窗；任何一项缺失都打 [--] 而不是抛错。
 import pygame
 
@@ -44,7 +44,7 @@ for name in ("TRAYCLICK", "TRAYMENU", "TRAYDOUBLECLICK"):
 
 print("\n=== 可选顶层模块")
 for mod in ("pygame_ozz", "pygame_spine", "pygame_live2d", "pygame_tilemap",
-            "pygame_voxelis", "pygame_egui", "pygame_physics", "pygame_fluid"):
+            "pygame_voxel", "pygame_egui", "pygame_physics", "pygame_fluid"):
     try:
         m = __import__(mod)
         row(mod, True, f"{len([n for n in dir(m) if not n.startswith('_')])} 个公开名")

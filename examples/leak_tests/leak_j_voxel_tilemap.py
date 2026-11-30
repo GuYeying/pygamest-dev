@@ -9,7 +9,7 @@
 # D) GameCamera with_view 链（Mat4 每帧新对象——py/Rust 两侧回收）
 # 9000 帧（150s @60fps）后自动退出；[leak-j] 打 RSS 锚点。
 import pygame
-import pygame_voxelis
+import pygame_voxel
 import pygame_tilemap
 import pygame_physics as rp3
 
@@ -34,7 +34,7 @@ async def main():
     frame = 0
 
     # 预置：体素世界 + TMX 文件 + 相机 uniform
-    vw = pygame_voxelis.VoxWorld(4, 16.0)
+    vw = pygame_voxel.VoxWorld(4, 16.0)
     pygame.io.write_text("leak_j.tmx", TMX)
     cam_buf = ac.buffer(64, label="cam_buf")
     mesh = ac.mesh(["float32x2"], [0.0, 0.0, 1.0, 0.0, 1.0, 1.0],

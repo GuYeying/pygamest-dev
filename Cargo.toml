@@ -58,8 +58,9 @@ skip-taskbar = ["pygamest/skip-taskbar"]
 tray = ["pygamest/tray"]
 # ozz = 3D 骨骼动画（已入 default——见上 ⚠️ nightly 工具链说明）
 ozz = ["pygamest/ozz"]
-# voxelis = 稀疏体素八叉树（MC 类玩法供数——体素编辑 + mesh 数组出口）
-voxelis = ["pygamest/voxelis"]
+# voxel = 稀疏体素八叉树（上游 crate voxelis 25.4.0——MC 类玩法供数：
+# 体素编辑 + mesh 数组出口）
+voxel = ["pygamest/voxel"]
 # tilemap = Tiled 编辑器地图（TMX 解析 + per-layer 渲染数组——分层
 # 着色器渲染配套）
 tilemap = ["pygamest/tilemap"]
