@@ -4799,7 +4799,7 @@ dependencies = [
 
 [[package]]
 name = "pygamest"
-version = "0.3.99"
+version = "0.3.101"
 dependencies = [
  "chacha20poly1305",
  "egui-starfish-we",
@@ -4846,7 +4846,7 @@ dependencies = [
 
 [[package]]
 name = "pygamest-dev"
-version = "0.1.14"
+version = "0.1.16"
 dependencies = [
  "android-activity",
  "jni-sys 0.3.1",
