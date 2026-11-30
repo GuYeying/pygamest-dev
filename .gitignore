@@ -34,9 +34,16 @@ pygamecraft.zip
 release指令.txt
 fb_f3g.bmp
 
-# Live2D Hiyori（examples/assets/ 历来整体 ignore——本地测试用；
-# v3/Haru 随仓分发走 live2d-py 官方绑定仓同款生态惯例 + README 声明）
+# Live2D 示例模型（Hiyori 等）：Live2D Free Material License Agreement
+# 4.1.1「再配布の禁止」——不得把素材本体放进公开可访问的服务器/仓库，
+# 故整个 models/ 目录不入库，本地自测用（自行从 Live2D 官网样例页下载）。
+# 声明见 README「示例素材来源与许可」。
 examples/assets/models/
+examples/pure_examples/assets/models/
+
+# 例外：Spine 官方样例 spineboy 的图集纹理（全仓 *.png 默认忽略，
+# 但 spineboy.atlas 指向它，缺了 spine 案例跑不起来；随 LICENSE 一同入库）
+!examples/pure_examples/assets/spineboy/spineboy.png
 
 # pure_examples/pygame/io.py 运行时生成的示例存档
 examples/pure_examples/pygame/io_demo.json

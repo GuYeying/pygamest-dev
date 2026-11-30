@@ -184,26 +184,37 @@ MIT OR Apache-2.0 双协议（见 LICENSE-MIT / LICENSE-APACHE）。
 
 ## 示例素材来源与许可（examples/ 下非代码资产）
 
-代码与本项目同协议；**素材来自第三方，各归其源许可**（各子目录另存上游
-README 原文）：
+代码与本项目同协议；**素材来自第三方，各归其源许可**。逐目录明细见
+[`examples/pure_examples/assets/README.md`](examples/pure_examples/assets/README.md)，
+上游自带的 README 原文保留在各自子目录里。
 
-| 目录 | 内容 | 来源 | 许可 |
-|---|---|---|---|
-| `examples/3dmodels/gltf/khronos/` | box_animated / cesium_man / rigged_simple 等 | [Khronos glTF 2.0 样例](https://github.com/KhronosGroup/glTF-Sample-Models)（Cesium 捐赠） | CC BY 4.0 / CC0（逐文件见内嵌 README） |
-| `examples/3dmodels/gltf/sketchfab/ruby/`、`fbx/sketchfab/` | Ruby Rose 模型 | [Sketchfab](https://skfb.ly/6QSUK)（Christoph Schoch） | CC BY 4.0 |
-| `examples/3dmodels/fbx/quaternius/` | Universal Animation Library | [Quaternius](https://quaternius.com/packs/universalanimationlibrary.html)（Paul Laulhe，经 ozz-animation 转授权） | CC0 |
-| `examples/3dmodels/`（collada/bin/doc） | ozz-animation 测试资产 | [ozz-animation 仓](https://github.com/guillaumeblanc/ozz-animation) | MIT |
-| `examples/assets/spineboy/` | spineboy-ess 骨骼动画 | [Esoteric Software Spine 官方样例](http://esotericsoftware.com/spine-example-downloads) | **Spine 样例素材条款**（© Esoteric 非开源——限 Spine 集成演示用途，不得作游戏资产发布；官方 [spine-runtimes](https://github.com/EsotericSoftware/spine-runtimes) 公开仓各语言目录自带同款样例再分发 = 本仓随仓分发与官方自身做法一致的集成演示惯例，以官网许可原文为准） |
-| `examples/v3/Haru/`、`examples/assets/models/Hiyori/` | Live2D Cubism 官方示例模型 | [Live2D 示例数据](https://www.live2d.com/en/learn/sample/) | **Live2D Cubism 示例素材许可——再分发禁止**（限 Cubism SDK 集成演示用途；**公开仓不含此二目录**：`.gitignore` 排除、本地测试用，使用者须自 Live2D 官网样例页下载） |
-| `examples/assets/big_part*.bin` 等 | io 基准大文件 | 本仓程序生成（async_io_test 启动时写） | 项目双协议 |
+| 目录 | 内容 | 来源 | 许可 | 随仓分发 |
+|---|---|---|---|---|
+| `examples/pure_examples/assets/3dmodels/bin/`、`collada/`、`doc/`、`icon/` | ozz 样例骨架/动画、collada、IK 图解 | [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | MIT | 是 |
+| `.../3dmodels/bin/quaternius/` | Universal Animation Library | [Quaternius](https://quaternius.com/packs/universalanimationlibrary.html)（Paul Laulhe，经 ozz-animation 转授权） | CC0 | 是 |
+| `.../3dmodels/bin/pab/`、`collada/pab/` | ProAnimationBank 动作库 | [ProAnimationBank](http://www.proanimationbank.com/)（授权 ozz-animation 转授权） | 随 ozz 项目协议（MIT） | 是 |
+| `.../3dmodels/gltf/khronos/` | box_animated / cesium_man / rigged_simple 等 | [Khronos glTF 2.0 样例](https://github.com/KhronosGroup/glTF-Sample-Models)（Cesium 捐赠） | CC BY 4.0 / CC0（逐文件见内嵌 README） | 是，须保留署名 |
+| `.../3dmodels/gltf/sketchfab/ruby/` | Ruby Rose | [Sketchfab](https://skfb.ly/6QSUK)（Christoph Schoch） | CC BY 4.0 | 是，须保留署名 |
+| `.../assets/spineboy/` | spineboy-ess（json / skel / atlas / 纹理） | [EsotericSoftware/spine-runtimes](https://github.com/EsotericSoftware/spine-runtimes) 的 examples/spineboy | **Spine Runtimes License（非开源）**，原文随 `spineboy/LICENSE` 分发 | 是，**仅限集成演示** |
+| `.../assets/models/`（Hiyori 等） | Live2D Cubism 官方示例模型 | [Live2D 官网样例页](https://www.live2d.com/en/learn/sample/) | **Live2D Free Material License Agreement 4.1.1 禁止再配布** | **否**（gitignore，本地自备） |
+| `.../assets/audio/` | 音频解码/内存回归夹具 | 早期引入，无嵌入元信息、来源未记录 | 不明（待替换） | 是 |
+| `.../assets/video/bbb_10s.mp4` | Big Buck Bunny（Sunflower 版）10s | [test-videos.co.uk](https://test-videos.co.uk/) 转码，原片 Blender Foundation | CC BY 3.0 | 是，须保留署名 |
+| `.../assets/video/sample-5s-360p.mp4` | 5s 360p 视频解码夹具 | 内嵌元信息仅 “ISO Media file produced by Google Inc.” | 未标明（待替换） | 是 |
 
-```{warning}
-⚠️ 上表 Spine / Live2D 两组**不是开源许可**——仅为绑定层兼容性演示。
-Live2D 两组（v3/Haru、assets/models/Hiyori）已 gitignore 排除出仓库
-（本地测试用）；Spine 组随仓分发遵循官方 runtimes 仓同款演示惯例、
-商业发布前须替换；Khronos / Sketchfab CC BY 4.0 项须保留署名
-（内嵌 README 即署名承载）。
-```
+> ⚠️ **Spine / Live2D 两组不是开源许可**，仅为绑定层兼容性演示：
+> - **Live2D**：Free Material License Agreement 4.1.1 明令禁止把素材本体
+>   再配布（含放进互联网上第三方可访问的仓库/服务器），4.1.7 另限制
+>   “不得与 Live2D 竞品中间件组合使用”。故 Hiyori 等官方样例模型
+>   **已撤出本仓**（`assets/models/` 整目录 gitignore，本地自测自行去官网
+>   样例页同意条款后下载）。渲染出画面时应署名：
+>   “This content uses sample data owned and copyrighted by Live2D Inc.”
+>   历史上传过的副本仍在 git 历史里，彻底清除须改写历史后强推。
+> - **Spine**：spineboy 素材版权归 Esoteric Software，随仓分发只为验证
+>   绑定能否正确加载/渲染，并按协议要求随附许可证与版权声明原文；
+>   **不得当游戏美术资产二次发布**，商业发布前必须替换为自有素材。
+> - Khronos / Sketchfab / BBB 等 CC BY 项须保留署名（内嵌 README 即署名承载）。
+> - `audio/` 两个 wav 与 `video/sample-5s-360p.mp4` 来源/许可未留痕，
+>   仅作解码与内存回归夹具，正式发版前建议换成自生成或 CC0 素材。
 
 ## 生态仓库矩阵
 

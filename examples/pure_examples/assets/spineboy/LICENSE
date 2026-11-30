@@ -1,0 +1,45 @@
+spineboy 样例素材（spineboy-ess.json / spineboy-ess.skel / spineboy.atlas /
+spineboy.png）来自 Esoteric Software 官方 Spine 运行时的示例工程
+（https://github.com/EsotericSoftware/spine-runtimes 的 examples/spineboy，
+导出格式为 Essential/skeleton 4.x），版权归 Esoteric Software LLC 所有。
+
+用途与授权边界：
+
+- 这些素材仅用于验证 starfish / pygamest 的 Spine 绑定能否正确加载与渲染，
+  属于集成演示用途；不得当作游戏美术资产二次发布，不得用于商业产品。
+- 本项目分发这些素材时随附下面的许可与版权声明原文（Spine Runtimes
+  License Agreement 要求“redistribution of the Products in any form must
+  include this license and copyright notice”）。
+- Spine 运行时代码本身受同一协议约束：把 Spine Runtimes 集成进产品时，
+  产品的每个最终用户需自行持有 Spine Editor 授权。
+
+------------------------------------------------------------------
+Spine Runtimes License Agreement
+Last updated April 5, 2025. Replaces all prior versions.
+Copyright (c) 2013-2025, Esoteric Software LLC
+
+Integration of the Spine Runtimes into software or otherwise creating
+derivative works of the Spine Runtimes is permitted under the terms and
+conditions of Section 2 of the Spine Editor License Agreement:
+https://esotericsoftware.com/spine-editor-license
+
+Otherwise, it is permitted to integrate the Spine Runtimes into software
+or otherwise create derivative works of the Spine Runtimes (collectively,
+"Products"), provided that each user of the Products must obtain their own
+Spine Editor license and redistribution of the Products in any form must
+include this license and copyright notice.
+
+THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THE SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+------------------------------------------------------------------
+
+spineboy 素材本身：Copyright (c) 2013, Esoteric Software
+http://esotericsoftware.com

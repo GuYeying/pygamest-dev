@@ -52,7 +52,25 @@ async def main():
             pygame.display.flip()
             await pygame.tasks.yield_now()
 
-    rt = pygame_live2d.load_runtime(f"{MODEL}/Hiyori.model3.json")
+    # 仓里不带 Hiyori：Live2D Free Material License Agreement 4.1.1
+    # 禁止再配布素材本体，所以 assets/models/ 整目录 gitignore。
+    # 本地自测：去官网样例页同意条款后下载，放到 assets/models/Hiyori/。
+    try:
+        rt = pygame_live2d.load_runtime(f"{MODEL}/Hiyori.model3.json")
+    except Exception:
+        while True:
+            for e in pygame.event.get():
+                if e.type == pygame.event.QUIT or (e.type == "keydown" and e.key == pygame.key.K_ESCAPE):
+                    return
+            with screen.render() as t:
+                t.fill((14, 16, 22))
+                text(t, "没找到 Live2D 样例模型（仓内不分发，许可原因）", -380, 44, (240, 170, 140))
+                text(t, "把 Hiyori 放到 assets/models/Hiyori/（4.1.1 禁止再配布）", -380, 16, (170, 182, 200))
+                text(t, "下载：live2d.com/en/learn/sample/ 同意条款后取", -380, -10, (150, 220, 255))
+                text(t, "This content uses sample data owned and copyrighted by Live2D Inc.", -380, -40, (140, 150, 168))
+            pygame.display.flip()
+            await pygame.tasks.yield_now()
+
     motion = pygame_live2d.load_motion(MOTION)
     player = pygame_live2d.motion_player(motion)
     params = rt.parameter_ids()                          # 可驱动参数 id 表
