@@ -197,9 +197,9 @@ MIT OR Apache-2.0 双协议（见 LICENSE-MIT / LICENSE-APACHE）。
 | `.../3dmodels/gltf/sketchfab/ruby/` | Ruby Rose | [Sketchfab](https://skfb.ly/6QSUK)（Christoph Schoch） | CC BY 4.0 | 是，须保留署名 |
 | `.../assets/spineboy/` | spineboy-ess（json / skel / atlas / 纹理） | [EsotericSoftware/spine-runtimes](https://github.com/EsotericSoftware/spine-runtimes) 的 examples/spineboy | **Spine Runtimes License（非开源）**，原文随 `spineboy/LICENSE` 分发 | 是，**仅限集成演示** |
 | `.../assets/models/`（Hiyori 等） | Live2D Cubism 官方示例模型 | [Live2D 官网样例页](https://www.live2d.com/en/learn/sample/) | **Live2D Free Material License Agreement 4.1.1 禁止再配布** | **否**（gitignore，本地自备） |
-| `.../assets/audio/` | 音频解码/内存回归夹具 | 早期引入，无嵌入元信息、来源未记录 | 不明（待替换） | 是 |
+| `.../assets/audio/` | 音频解码/内存回归夹具 | [SampleLib 样例库](https://samplelib.com/)（站方原创测试文件） | 自由使用（改/改作/商用均可，AS IS 无担保） | 是 |
 | `.../assets/video/bbb_10s.mp4` | Big Buck Bunny（Sunflower 版）10s | [test-videos.co.uk](https://test-videos.co.uk/) 转码，原片 Blender Foundation | CC BY 3.0 | 是，须保留署名 |
-| `.../assets/video/sample-5s-360p.mp4` | 5s 360p 视频解码夹具 | 内嵌元信息仅 “ISO Media file produced by Google Inc.” | 未标明（待替换） | 是 |
+| `.../assets/video/sample-5s-360p.mp4` | 5s 360p 视频解码夹具 | 疑与音频同批取自 SampleLib，待确认 | 疑为自由使用（待确认） | 是 |
 
 > ⚠️ **Spine / Live2D 两组不是开源许可**，仅为绑定层兼容性演示：
 > - **Live2D**：Free Material License Agreement 4.1.1 明令禁止把素材本体
@@ -213,8 +213,10 @@ MIT OR Apache-2.0 双协议（见 LICENSE-MIT / LICENSE-APACHE）。
 >   绑定能否正确加载/渲染，并按协议要求随附许可证与版权声明原文；
 >   **不得当游戏美术资产二次发布**，商业发布前必须替换为自有素材。
 > - Khronos / Sketchfab / BBB 等 CC BY 项须保留署名（内嵌 README 即署名承载）。
-> - `audio/` 两个 wav 与 `video/sample-5s-360p.mp4` 来源/许可未留痕，
->   仅作解码与内存回归夹具，正式发版前建议换成自生成或 CC0 素材。
+> - `audio/` 两个 wav 取自 [SampleLib](https://samplelib.com/)，站方许可为
+>   「下载后随意使用（修改、改作、商用皆可），按现状提供不担保」；
+>   `video/sample-5s-360p.mp4` 疑同源待确认（内嵌元信息写的是
+>   “ISO Media file produced by Google Inc.”）。
 
 ## 生态仓库矩阵
 
