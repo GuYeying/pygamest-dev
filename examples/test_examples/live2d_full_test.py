@@ -60,8 +60,8 @@ async def main():
 
     # mesh 数据形态：扁平偶数长度 + 索引非空
     ti, op, pos, uvs, idx = rt.mesh(0)
-    chk("mesh 扁平偶数", len(pos) % 2 == 0 and len(uvs) % 2 == 0, True)
-    chk("mesh 索引非空", len(idx) > 0, True)
+    chk("mesh 扁平偶数", pos.len() % 2 == 0 and uvs.len() % 2 == 0, True)
+    chk("mesh 索引非空", idx.len() > 0, True)
     chk("mesh 纹理索引界内", 0 <= ti < 2, True)
 
     # ── motion 播放面 ──
@@ -71,12 +71,12 @@ async def main():
     player = pygame_live2d.motion_player(motion)
     rt2 = pygame_live2d.load_runtime(f"{MODEL}/Hiyori.model3.json")
     n2 = rt2.mesh_count()
-    base2 = [tuple(rt2.mesh(i)[2]) for i in range(n2)]
+    base2 = [tuple(rt2.mesh(i)[2].tolist()) for i in range(n2)]
     for i in range(40):
         player.tick(1.0 / 30.0)
         player.apply(rt2)
         rt2.update_meshes()
-    changed2 = sum(1 for i in range(n2) if tuple(rt2.mesh(i)[2]) != base2[i])
+    changed2 = sum(1 for i in range(n2) if tuple(rt2.mesh(i)[2].tolist()) != base2[i])
     chk("motion 驱动网格变化（全量受控数>0）", changed2 > 0, True)
     print(f"[LT] motion 受控 drawable = {changed2}/{n2}")
     chk("motion time 推进", player.time() > 0.5, True)
