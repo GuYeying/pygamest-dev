@@ -216,7 +216,7 @@ async def main():
         m = pygame_modelparse.load(path)
         # 一次展平拿到全部：元数据（bones/groups/bounds）+ GPU 直喂的两条
         # bytes（顶点交错、u16 索引，每分组一条）。之后不再碰扁平数组。
-        me = m.mesh(arrays=False, layout=ATTRS)
+        me = m.mesh(layout=ATTRS)
         mats = m.materials()
         imgs = m.images()
         texs = [pygame.image.load_from_bytes(i["data"]) for i in imgs]

@@ -162,7 +162,11 @@ async def main():
         imgs = m.images()
         texs = [pygame.image.load_from_bytes(i["data"]) for i in imgs]
 
-        pos = normalize(me["positions"])
+        pos = normalize(me["positions"].tolist())
+        nrm = me["normals"].tolist()
+        uvs = me["uvs"].tolist()
+        col = me["colors"].tolist()
+        idx_all = me["indices"].tolist()
         groups = []
         for g in me["groups"]:
             mat = mats[g["material"]]
@@ -174,10 +178,10 @@ async def main():
             for v in range(v0, v0 + vn):
                 b = v * 3
                 verts += pos[b:b + 3]
-                verts += me["normals"][b:b + 3]
-                verts += me["uvs"][v * 2:v * 2 + 2]
-                verts += me["colors"][b:b + 3]
-            idx = [i - v0 for i in me["indices"][i0:i0 + ic]]
+                verts += nrm[b:b + 3]
+                verts += uvs[v * 2:v * 2 + 2]
+                verts += col[b:b + 3]
+            idx = [i - v0 for i in idx_all[i0:i0 + ic]]
             if vn > 65000:
                 print(f"  跳过组 {g['material']}：组内 {vn} 顶点超 u16 上限")
                 continue

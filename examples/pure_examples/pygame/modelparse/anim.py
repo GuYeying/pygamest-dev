@@ -141,7 +141,7 @@ def open_model(path):
     已减的 u16，都能直接喂 ac.mesh。
     """
     m = pygame_modelparse.load(path)
-    me = m.mesh(arrays=False, layout=ATTRS)
+    me = m.mesh(layout=ATTRS)
 
     sb = pygame_ozz.SkeletonBuilder()
     sb.add_bones(me["bones"])              # 整批转关节，父在子前的约束由它校验

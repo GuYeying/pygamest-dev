@@ -1,0 +1,5 @@
+[+  1010ms][ERROR] [pygamest-dev] 脚本异常:
+Traceback (most recent call last):
+  File "anim.py", line 248, in main
+NameError: name 'bones' is not defined. Did you mean: 'nbones'?
+[+  1014ms][ERROR] [pygamest-dev] 脚本异常（traceback 见上）

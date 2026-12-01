@@ -82,7 +82,7 @@ async def main():
     for name, path in MODELS:
         m = pygame_modelparse.load(path)
         mesh = m.mesh()
-        pos = normalize(mesh["positions"])
+        pos = normalize(mesh["positions"].tolist())
         bufs = build_bufs(pos, mesh["indices"])
         glb = m.glb()
         js = m.json()
