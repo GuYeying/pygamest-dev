@@ -24,7 +24,7 @@ def probe_ozz():
     print("      num_joints() =", p.num_joints())
     print("      duration()   =", f"{p.duration():.3f}s")
     p.sample(0.25)
-    print("      sample(0.25) 后：model_matrices() 长度 =", len(p.model_matrices()))
+    print("      sample(0.25) 后：model_matrices() 长度 =", p.model_matrices().len())
     pos = p.joint_positions_xy()
     print("      joint_positions_xy()  ->", len(pos), "项，首项 =", (round(pos[0][0], 2), round(pos[0][1], 2)))
     print("      joint_parents()[:8]   =", p.joint_parents()[:8])

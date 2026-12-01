@@ -139,7 +139,7 @@ for name, path in MODELS:
     for n in range(0, 21):
         r = n / 20.0
         player.sample(r)
-        bm = player.model_matrices()
+        bm = player.model_matrices().tolist()   # 要按骨切片，取一次 list
         truth = truth_worlds(fine, r * dur, nb, bones)
         for b in range(nb):
             got = bm[b * 16:(b + 1) * 16]

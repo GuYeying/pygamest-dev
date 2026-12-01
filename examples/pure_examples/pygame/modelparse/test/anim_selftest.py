@@ -226,7 +226,7 @@ async def main():
         sb, skel, anim, baked = build_ozz(m, me)
         player = pygame_ozz.player_from_bytes(skel, anim)
         player.sample(0.0)
-        m0 = player.model_matrices()
+        m0 = player.model_matrices().tolist()   # 自检要按下标比
 
         print(f"   format={m.format()} 三角={m.triangles()} 骨={sb.count()} "
               f"蒙皮={len(skins)} 动画帧={baked['frames']} "
@@ -357,7 +357,7 @@ async def main():
 
         # ozz 采样 → 骨世界矩阵；不足 MAX_BONES 的补单位矩阵
         sc["player"].sample(ratio)
-        bm = sc["player"].model_matrices()
+        bm = sc["player"].model_matrices().tolist()   # 要拼单位阵，得是 list
         bone_flat = bm + [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
                           0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] * (
             MAX_BONES - len(bm) // 16)

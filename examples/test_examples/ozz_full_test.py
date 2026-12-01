@@ -40,22 +40,23 @@ async def main():
     # ── 采样面 ──
     p.sample(0.0)
     m0 = p.model_matrices()
-    chk("矩阵长度 = 关节×16", len(m0) == p.num_joints() * 16, True)
-    chk("矩阵全有限值", all(v == v and abs(v) != float("inf") for v in m0), True)
+    chk("矩阵长度 = 关节×16", m0.len() == p.num_joints() * 16, True)
+    chk("矩阵是 f32 Array", m0.dtype, "f32")
+    chk("矩阵全有限值", all(v == v and abs(v) != float("inf") for v in m0.tolist()), True)
 
     p.sample(0.5)
     m_half = p.model_matrices()
-    chk("ratio 0.5 ≠ ratio 0.0（动画驱动）", m_half != m0, True)
+    chk("ratio 0.5 ≠ ratio 0.0（动画驱动）", m_half.bytes() != m0.bytes(), True)
 
     # 确定性：同 ratio 两次采样逐位一致
     p.sample(0.3)
     a = p.model_matrices()
     p.sample(0.3)
     b = p.model_matrices()
-    chk("同 ratio 采样确定性", a == b, True)
+    chk("同 ratio 采样确定性", a.bytes() == b.bytes(), True)
 
     p.sample(5.0)  # 超界钳制（内部 clamp 0..1）
-    chk("ratio 超界钳制", len(p.model_matrices()) == len(m0), True)
+    chk("ratio 超界钳制", p.model_matrices().len() == m0.len(), True)
 
     # 显式字节构造（与 demo 内嵌同一资产——从 demo_player 拿不到字节，
     # 用错误字节走错误路径 + 构造器成功路径由 demo_player 覆盖）

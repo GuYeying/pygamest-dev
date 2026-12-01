@@ -103,7 +103,7 @@ async def main():
                 ("sample(ratio)", f"{ratio:.3f}"),
                 ("joint_names()[:2]", ", ".join(names[:2])),
                 ("joint_parents()[:6]", str(player.joint_parents()[:6])),
-                ("model_matrices()", f"{len(player.model_matrices())}（骨数×16）"),
+                ("model_matrices()", f"{player.model_matrices().len()}（骨数×16）"),
                 ("第一个关节世界位置", f"({joints[0][0]:.1f}, {joints[0][1]:.1f})"),
                 ("自动适配 scale", f"{scale:.1f}"),
             ]
