@@ -197,12 +197,11 @@ async def main():
         mesh = ac.mesh(LAYOUT, vertices_bytes=me["vertex_bytes"][gi],
                        index_bytes=me["index_bytes"][gi], label=f"m{gi}")
 
-        has_tex = 1.0 if mat["color_image"] >= 0 else 0.0
+        ti = mat["color_image"]                # 贴图号（指向 images()），-1 = 没贴图
+        tex = textures[ti] if ti >= 0 else dummy_tex
         mat_buf = ac.buffer(32, label=f"mat{gi}")
         ac.write_buffer(mat_buf, list(mat["color"]) + [
-            mat["metallic"], mat["roughness"], has_tex, float(nbones)])
-
-        tex = textures[mat["color_image"]] if has_tex else dummy_tex
+            mat["metallic"], mat["roughness"], 1.0 if ti >= 0 else 0.0, float(nbones)])
         bind = ac.bind_group([
             (0, "uniform", cam_buf),
             (1, "uniform", model_buf),
