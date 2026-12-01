@@ -92,8 +92,8 @@ async def main():
 
 def report_blob(world, blob):
     """粒子态查询：读回全部粒子坐标，算包围盒与当前面积。"""
-    pts = world.soft_body_particles(blob)
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    print(f"[blob] {len(pts)} 粒子  宽 {max(xs) - min(xs):.2f} 米  "
+    flat = world.soft_body_particles(blob).tolist()
+    xs = flat[0::2]
+    ys = flat[1::2]
+    print(f"[blob] {len(xs)} 粒子  宽 {max(xs) - min(xs):.2f} 米  "
           f"高 {max(ys) - min(ys):.2f} 米  面积 {world.soft_body_volume(blob):.3f} ㎡")
