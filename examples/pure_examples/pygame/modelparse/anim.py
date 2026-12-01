@@ -302,11 +302,12 @@ async def main():
             # 蒙皮在原始尺度上算完，再统一做 校正 C / 缩放 / 居中。
             # 居中的中心点必须先过一遍 C⁻¹：C 是 Y-up→Z-up 的旋转，直接把
             # glTF 空间的中心减掉，等于往镜头方向推了一段（模型会变大跑偏）。
+            # IBM 已经补过 C⁻¹，蒙皮结果回到 glTF 空间（Y-up），
+            # 所以模型矩阵只做居中+缩放，不再需要 inv_c。
             inv_c = inv_rigid(c)
-            oc = inv_c.transform_point3(M.Vector3(ctr[0], ctr[1], ctr[2]))
+            oc = M.Vector3(ctr[0], ctr[1], ctr[2])
             model_mat = M.mat4_translation(-oc.x * nsc, -oc.y * nsc, -oc.z * nsc)
             model_mat = model_mat.mul_mat4(M.mat4_scale(nsc, nsc, nsc))
-            model_mat = model_mat.mul_mat4(inv_c)
             covered = len(skins[0]["joints"])
             print(f"   空间差 C 一致性 {spread:.5f}，已用 C⁻¹ 校正模型矩阵")
 
@@ -320,6 +321,15 @@ async def main():
             ibm = skins[0]["inverse_bind"]
             for k, j in enumerate(skins[0]["joints"]):
                 ibm_flat[j * 16:(j + 1) * 16] = ibm[k * 16:(k + 1) * 16]
+        # 顶点已被 polysmelt 烘成 Z-up（骨架根节点的旋转 C 进了顶点坐标），
+        # 而 glTF 的 IBM 是 Y-up 的：骨世界矩阵里含 C，再右乘 Y-up 的 IBM，
+        # 就把 C 带了两次，得到 S = C·(正确蒙皮矩阵)·C⁻¹ 的错位版本——绑定
+        # 姿态看不出（S 恒为 C），一动起来整条肢体就被拧成一片。把 C⁻¹ 补在
+        # IBM 右边，S 才是「骨骼绕关节转」的那一个，绑定姿态也回到单位阵。
+        if skins:
+            for j in range(len(bones)):
+                ibm_flat[j * 16:(j + 1) * 16] = M.mat4_from_cols_array(
+                    ibm_flat[j * 16:(j + 1) * 16]).mul_mat4(inv_c).to_cols_array()
         print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余按 rest 推导")
 
         groups = []
