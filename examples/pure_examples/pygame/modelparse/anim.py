@@ -175,49 +175,15 @@ def place_params(me):
 
 
 def build_ozz(m, me, fps=24.0):
-    """modelparse 的骨数据 → ozz 资产字节。"""
-    bones = me["bones"]
+    """modelparse 的 mesh()/bake() → ozz 资产字节（两步都是一次调用）。"""
     sb = pygame_ozz.SkeletonBuilder()
-    for b in bones:
-        sb.add_joint(b["name"], b["parent"], b["t"], b["r"], b["s"])
-    skel = sb.to_bytes()
+    sb.add_bones(me["bones"])          # 整批转关节，不用自己 for
 
     anims = m.animations()
     baked = m.bake(0, fps)
     ab = pygame_ozz.AnimationBuilder(anims[0]["name"] if anims else "")
-    nb = baked["bones"]
-    for i, t in enumerate(baked["times"]):
-        ab.add_frame(t, baked["locals"][i * nb * 10:(i + 1) * nb * 10])
-    return sb, skel, ab.to_bytes(), baked
-
-
-def inv_rigid(m):
-    """刚体矩阵求逆（旋转部分转置 + 平移取反），不依赖 Mat4 有没有 inverse。"""
-    c = m.to_cols_array()
-    r = [[c[0], c[4], c[8]], [c[1], c[5], c[9]], [c[2], c[6], c[10]]]
-    t = [c[12], c[13], c[14]]
-    rt = [[r[j][i] for j in range(3)] for i in range(3)]
-    ti = [-sum(rt[i][k] * t[k] for k in range(3)) for i in range(3)]
-    return M.mat4_from_cols_array([
-        rt[0][0], rt[1][0], rt[2][0], 0.0,
-        rt[0][1], rt[1][1], rt[2][1], 0.0,
-        rt[0][2], rt[1][2], rt[2][2], 0.0,
-        ti[0], ti[1], ti[2], 1.0,
-    ])
-
-
-def rest_worlds(bones):
-    """按 rest 局部 TRS 顺序乘出骨世界矩阵（父子关系已保证父在子前）。"""
-    world = []
-    for b in bones:
-        loc = M.mat4_translation(b["t"][0], b["t"][1], b["t"][2])
-        loc = loc.mul_mat4(M.mat4_from_quat(
-            M.Quaternion(b["r"][0], b["r"][1], b["r"][2], b["r"][3])))
-        loc = loc.mul_mat4(M.mat4_scale(b["s"][0], b["s"][1], b["s"][2]))
-        if b["parent"] >= 0:
-            loc = world[b["parent"]].mul_mat4(loc)
-        world.append(loc)
-    return world
+    ab.add_baked(baked)                # 整批加帧，不用自己切片
+    return sb, sb.to_bytes(), ab.to_bytes(), baked
 
 
 async def main():
@@ -283,7 +249,6 @@ async def main():
         print(f"   骨世界位置最大偏差 {worst:.5f}（ozz 采样 vs 手乘局部 TRS）")
 
         nsc, ctr = place_params(me)
-        rest = rest_worlds(bones)
 
         # 蒙皮所用的空间全部由引擎给齐：skins() 的 inverse_bind 里已经右乘过
         # 网格节点世界矩阵的逆，绑定姿态下 骨世界 × 逆绑定 = 单位阵，蒙皮结果
@@ -296,26 +261,28 @@ async def main():
             model_mat = model_mat.mul_mat4(M.mat4_scale(nsc, nsc, nsc))
             covered = len(skins[0]["joints"])
 
-        # 逆绑定：引擎给的是「场景空间」的逆绑定（= rest 骨世界矩阵的逆），
-        # 但一副 skin 只给被蒙皮的那几根骨（rigged_simple 只 2/4），
-        # 其余用同一公式补齐，别让它们落到单位矩阵上「钉死不动」。
-        ibm_flat = []
-        for j in range(len(bones)):
-            ibm_flat += inv_rigid(rest[j]).to_cols_array()
+        # 逆绑定：inverse_bind_all 已经是**全骨**的（皮肤里那几根用文件里的，
+        # 没进 skin 的按 rest 世界矩阵补），按骨骼号直接索引——案例里不再需要
+        # 任何矩阵求逆。
         if skins:
-            ibm = skins[0]["inverse_bind"]
-            for k, j in enumerate(skins[0]["joints"]):
-                ibm_flat[j * 16:(j + 1) * 16] = ibm[k * 16:(k + 1) * 16]
-        # 绑定姿态自检：rest 骨世界 × 逆绑定 必须是单位阵，否则蒙皮矩阵里
-        # 还留着一个固定旋转，动画一动就会把顶点绕错轴拧。
+            ibm_flat = skins[0]["inverse_bind_all"]
+        else:
+            eye16 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                     0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+            ibm_flat = eye16 * len(bones)
+
+        # 绑定姿态自检：rest 骨世界（bones[j]["world"]，引擎一并给出）×
+        # 逆绑定 必须是单位阵，否则蒙皮矩阵里还留着一个固定旋转，动画一动
+        # 就会把顶点绕错轴拧。
         eye = M.mat4_identity().to_cols_array()
         spread = 0.0
         for j in range(len(bones)):
-            kk = rest[j].mul_mat4(M.mat4_from_cols_array(
-                ibm_flat[j * 16:(j + 1) * 16])).to_cols_array()
+            kk = M.mat4_from_cols_array(bones[j]["world"]).mul_mat4(
+                M.mat4_from_cols_array(ibm_flat[j * 16:(j + 1) * 16])
+            ).to_cols_array()
             spread = max(spread, max(abs(x - y) for x, y in zip(kk, eye)))
         print(f"   绑定姿态自检 骨世界×逆绑定 与单位阵最大偏差 {spread:.5f}")
-        print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余按 rest 推导")
+        print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余由引擎按 rest 补齐")
 
         groups = []
         for gi, g in enumerate(me["groups"]):
