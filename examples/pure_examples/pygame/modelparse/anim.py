@@ -30,9 +30,10 @@
 # 收缩、局部拉成一片"旗"。缩放和居中一律放进模型矩阵，蒙皮永远用原始坐标。
 #
 # 还有一处是「怎么把数据塞进去」：顶点交错、索引、居中参数都不用自己循环。
-# mesh() 顺带给 bounds（包围盒 + 包围球），m.vertex_bytes(layout) 一条调用
-# 就吐出按 layout 排好的交错字节，索引由 index_bytes() 直接给字节；
-# 逆绑定是常量，建场景时写一次缓冲，不进每帧循环。
+# mesh(arrays=False, layout=[...]) 一次展平就同时给元数据（bones/groups/
+# bounds）和两组现成字节——vertex_bytes 按 layout 排好、index_bytes 是基址
+# 已减的 u16，直接 ac.mesh(...) 用。逆绑定是常量，建场景时写一次缓冲，
+# 不进每帧循环。
 #
 # 按键：1-2 换模型 / 空格 暂停 / R 重新播 / ESC 退出。
 # 命令行可选：argv[1]=起始模型号 argv[2]=起始时间比例 argv[3]="still" 定格。
@@ -53,6 +54,9 @@ MODELS = [
 
 # 顶点布局 pos3 + nrm3 + uv2 + col3 + joints4 + weights4（stride = 19 float）
 MAX_BONES = 32       # 着色器里骨矩阵数组的长度（资产没这么多骨）
+LAYOUT = ["float32x3", "float32x3", "float32x2", "float32x3",
+          "float32x4", "float32x4"]          # wgpu 顶点格式（与 ATTRS 一一对应）
+ATTRS = ["position", "normal", "uv", "color", "joints", "weights"]
 
 WGSL = """
 struct Camera { mvp: mat4x4<f32> };
@@ -170,9 +174,8 @@ def place_params(me):
     return 1.6 / (b["radius"] or 1.0), b["center"]
 
 
-def build_ozz(m, fps=24.0):
+def build_ozz(m, me, fps=24.0):
     """modelparse 的骨数据 → ozz 资产字节。"""
-    me = m.mesh(arrays=False)          # 只要骨架，别造扁平数组
     bones = me["bones"]
     sb = pygame_ozz.SkeletonBuilder()
     for b in bones:
@@ -242,14 +245,16 @@ async def main():
     for name, path in MODELS:
         print(f"[anim] 解析 {name}")
         m = pygame_modelparse.load(path)
-        me = m.mesh(arrays=False)      # 只要元数据；顶点/索引走两条 bytes 口
+        # 一次展平拿到全部：元数据（bones/groups/bounds）+ GPU 直喂的两条
+        # bytes（顶点交错、u16 索引，每分组一条）。之后不再碰扁平数组。
+        me = m.mesh(arrays=False, layout=ATTRS)
         mats = m.materials()
         imgs = m.images()
         texs = [pygame.image.load_from_bytes(i["data"]) for i in imgs]
         bones = me["bones"]
         skins = m.skins()
 
-        sb, skel, anim, baked = build_ozz(m)
+        sb, skel, anim, baked = build_ozz(m, me)
         player = pygame_ozz.player_from_bytes(skel, anim)
         player.sample(0.0)
         m0 = player.model_matrices()
@@ -313,20 +318,14 @@ async def main():
         print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余按 rest 推导")
 
         groups = []
-        # 顶点/索引都不进 Python 的 list：vertex_bytes 按 layout 交错好、每组
-        # 一条；index_bytes 每组一条 u16（基址已减）。mesh(arrays=False) 也就
-        # 不再造那 7 条扁平数组，只给 bones/groups/bounds 这些元数据。
-        vbuf = m.vertex_bytes(["position", "normal", "uv", "color",
-                               "joints", "weights"])
-        ibuf = m.index_bytes()
         for gi, g in enumerate(me["groups"]):
             mat = mats[g["material"]]
             if g["vertex_count"] > 65000:
                 continue
 
-            mesh = ac.mesh(["float32x3", "float32x3", "float32x2", "float32x3",
-                            "float32x4", "float32x4"],
-                           vertices_bytes=vbuf[gi], index_bytes=ibuf[gi],
+            mesh = ac.mesh(LAYOUT,
+                           vertices_bytes=me["vertex_bytes"][gi],
+                           index_bytes=me["index_bytes"][gi],
                            label=f"{name}-m{g['material']}")
             tex = texs[mat["color_image"]] if mat["color_image"] >= 0 else dummy
             mat_buf = ac.buffer(32, label=f"{name}-mat{g['material']}")
