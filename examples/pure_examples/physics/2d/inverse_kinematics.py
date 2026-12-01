@@ -11,6 +11,8 @@
 #   · solve_ik 的 offset 给"指尖"（节末端）而不是刚体中心
 #
 # 坐标契约：米制、y 向上、原点在视口中心（画布 800×600，1 米 = 90 px）
+# 鼠标坐标同系（pygame.mouse.get_pos 已是"逻辑中心系"：原点屏幕中心、
+# y 向上、单位 = 画布像素）——除以 PPM 即米，不要再减 W/2。
 import pygame
 import pygame_physics as phys
 
@@ -71,9 +73,9 @@ async def main():
             if e.type == pygame.event.KEYDOWN and e.key == pygame.key.K_ESCAPE:
                 return
 
-        # 屏幕像素 → 米制
+        # 屏幕像素 → 米制（鼠标已在中心原点系，y 向上）
         mx, my = pygame.mouse.get_pos()
-        goal = ((mx - W / 2) / PPM, (H / 2 - my) / PPM)
+        goal = (mx / PPM, my / PPM)
         world.set_translation(target, goal)
 
         # 每帧解一次：让末节末端（局部 +LINK/2）落到 goal 上
