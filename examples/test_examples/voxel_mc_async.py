@@ -243,9 +243,10 @@ async def main():
     # offset + CUBE ±half_voxel + 0.5 中心偏移的落地验证 ──
     probe = pygame_voxel.VoxWorld(4, 16.0)
     probe.set_voxel(0, 0, 0, 1)
-    pv, _pn, _pi = probe.generate_mesh()
-    pmin = (min(pv[0::3]), min(pv[1::3]), min(pv[2::3]))
-    pmax = (max(pv[0::3]), max(pv[1::3]), max(pv[2::3]))
+    pv, _pi = probe.generate_mesh()
+    _flat = pv.tolist()
+    pmin = (min(_flat[0::6]), min(_flat[1::6]), min(_flat[2::6]))
+    pmax = (max(_flat[0::6]), max(_flat[1::6]), max(_flat[2::6]))
     ok = (abs(pmin[0]) < 1e-4 and abs(pmin[1]) < 1e-4 and abs(pmin[2]) < 1e-4
           and abs(pmax[0] - 1.0) < 1e-4 and abs(pmax[1] - 1.0) < 1e-4
           and abs(pmax[2] - 1.0) < 1e-4)
@@ -369,11 +370,13 @@ async def main():
         return ln[2]
 
     def rebuild_voxel_mesh():
-        # **generate_mesh_bytes** → **纯 CPU 数据生成**（不碰 GPU——
+        # **generate_mesh** → **纯 CPU 数据生成**（不碰 GPU——
         # GPU 上传归 render_task 的 flush_mesh_update，同提交序）：
         # dirty flag 模式（2026-11-22 定性——原地 update 在跨协程 tick
         # 的 GPU 上传失效，重建路径在 render 上下文正常）
-        vb, ib = vw.generate_mesh_bytes()
+        _va, _ia = vw.generate_mesh()
+        vb = _va.bytes()
+        ib = _ia.to_u16().bytes()
         game.pending_vb = vb
         game.pending_ib = ib
         game.mesh_dirty = True

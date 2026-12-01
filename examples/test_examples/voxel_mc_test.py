@@ -224,9 +224,10 @@ async def main():
     # offset + CUBE ±half_voxel + 0.5 中心偏移的落地验证 ──
     probe = pygame_voxel.VoxWorld(4, 16.0)
     probe.set_voxel(0, 0, 0, 1)
-    pv, _pn, _pi = probe.generate_mesh()
-    pmin = (min(pv[0::3]), min(pv[1::3]), min(pv[2::3]))
-    pmax = (max(pv[0::3]), max(pv[1::3]), max(pv[2::3]))
+    pv, _pi = probe.generate_mesh()
+    _flat = pv.tolist()
+    pmin = (min(_flat[0::6]), min(_flat[1::6]), min(_flat[2::6]))
+    pmax = (max(_flat[0::6]), max(_flat[1::6]), max(_flat[2::6]))
     ok = (abs(pmin[0]) < 1e-4 and abs(pmin[1]) < 1e-4 and abs(pmin[2]) < 1e-4
           and abs(pmax[0] - 1.0) < 1e-4 and abs(pmax[1] - 1.0) < 1e-4
           and abs(pmax[2] - 1.0) < 1e-4)
@@ -350,11 +351,13 @@ async def main():
         return ln[2]
 
     def rebuild_voxel_mesh():
-        # **generate_mesh_bytes**（f32/u16 LE 原始字节——RP 零逐元素转换，
-        # list 口的 20400 次 new_float ≈ remesh 卡帧残余）+ 容量垫底 +
+        # **generate_mesh**（Array 句柄——RP 零逐元素转换，
+        # 要字节才 bytes()/to_u16()）+ 容量垫底 +
         # update_mesh_vertex/index_bytes 原地更新（超限才整 mesh 重建）
         _t0 = pygame.time.get_ticks()
-        vb, ib = vw.generate_mesh_bytes()
+        _va, _ia = vw.generate_mesh()
+        vb = _va.bytes()
+        ib = _ia.to_u16().bytes()
         _t1 = pygame.time.get_ticks()
         if vox_mesh_buf[0] is None:
             # 首建：顶点/索引双 4x 容量垫底（update 字节口不增长——容量内
