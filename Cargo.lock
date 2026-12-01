@@ -4783,7 +4783,7 @@ dependencies = [
 
 [[package]]
 name = "pygame_ozz"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "glam 0.33.11",
  "ozz-animation-rs",
@@ -4799,7 +4799,7 @@ dependencies = [
 
 [[package]]
 name = "pygamest"
-version = "0.3.111"
+version = "0.3.112"
 dependencies = [
  "chacha20poly1305",
  "egui-starfish-we",

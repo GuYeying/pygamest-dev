@@ -22,7 +22,8 @@ async def main():
     st("动画时长 > 0", p.duration() > 0)
     p.sample(0.5)
     pos = p.joint_positions_xy()
-    st("sample 出关节位", len(pos) > 0)
+    st("sample 出关节位", pos.len() > 0)
+    st("joint_bounds_xy 有值", p.joint_bounds_xy() is not None)
 
     font = pygame.font.Font(None, 16)
     frame = 0

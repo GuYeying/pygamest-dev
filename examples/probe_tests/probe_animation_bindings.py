@@ -26,7 +26,9 @@ def probe_ozz():
     p.sample(0.25)
     print("      sample(0.25) 后：model_matrices() 长度 =", p.model_matrices().len())
     pos = p.joint_positions_xy()
-    print("      joint_positions_xy()  ->", len(pos), "项，首项 =", (round(pos[0][0], 2), round(pos[0][1], 2)))
+    print("      joint_positions_xy()  ->", pos.len() // 2, "对（f32 Array 平铺），首项 =",
+          tuple(round(v, 2) for v in pos.slice(0, 2).tolist()))
+    print("      joint_bounds_xy()     =", tuple(round(v, 3) for v in p.joint_bounds_xy()))
     print("      joint_parents()[:8]   =", p.joint_parents()[:8])
     print("      joint_names()[:3]     =", p.joint_names()[:3])
     # 绑定面 vs crate 面的差集（crate: pygame_ozz/src/lib.rs 的 Player 方法）

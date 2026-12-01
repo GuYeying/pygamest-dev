@@ -64,7 +64,15 @@ async def main():
 
     # ── 数据口 ──
     jpos = p.joint_positions_xy()
-    chk("joint_positions_xy 数一致", len(jpos) == p.num_joints(), True)
+    chk("joint_positions_xy 是 f32 Array", jpos.dtype, "f32")
+    chk("joint_positions_xy 数 = 关节×2（平铺 x,y）", jpos.len(), p.num_joints() * 2)
+    jb = p.joint_bounds_xy()
+    chk("joint_bounds_xy 是四元组", len(jb), 4)
+    pj = jpos.tolist()
+    chk("bounds 与坐标自洽",
+        (round(min(pj[0::2]), 5), round(min(pj[1::2]), 5),
+         round(max(pj[0::2]), 5), round(max(pj[1::2]), 5)),
+        (round(jb[0], 5), round(jb[1], 5), round(jb[2], 5), round(jb[3], 5)))
 
     # ── 视觉 smoke（60 帧 盒体 + 骨骼线）──
     screen = pygame.display.set_mode((800, 600))
