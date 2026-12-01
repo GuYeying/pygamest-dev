@@ -241,12 +241,10 @@ async def main():
             t = (t + 1.0 / 60.0) % duration
         ratio = t / duration
 
-        # ozz 采样出骨世界矩阵，补满着色器数组；只传这份每帧会变的
+        # ozz 采样出骨世界矩阵，padded 补齐到着色器数组长度（空槽是单位阵）
         player.sample(ratio)
-        bones = player.model_matrices()
-        bones += EYE16 * (MAX_BONES - len(bones) // 16)
+        ac.write_buffer(bones_buf, player.model_matrices_padded(MAX_BONES))
         pygame.render.write_camera_mvp(cam_buf, cam.mvp())
-        ac.write_buffer(bones_buf, bones)
 
         with screen.render() as rt:
             rt.fill((12, 13, 20))
