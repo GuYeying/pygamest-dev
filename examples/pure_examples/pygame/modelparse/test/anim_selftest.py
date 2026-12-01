@@ -233,7 +233,7 @@ async def main():
               f"时长={player.duration():.2f}s 资产={len(skel)}B+{len(anim)}B")
 
         # 数值自检：ozz 采样出的骨世界矩阵 vs 用 bake 首帧局部 TRS 手乘一遍
-        L = baked["locals"]
+        L = baked["locals"].tolist()   # bake() 给 Array，这里要按下标取
         world = []
         worst = 0.0
         for i in range(len(bones)):

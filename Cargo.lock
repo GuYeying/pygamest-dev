@@ -4783,7 +4783,7 @@ dependencies = [
 
 [[package]]
 name = "pygame_ozz"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "glam 0.33.11",
  "ozz-animation-rs",
@@ -4799,7 +4799,7 @@ dependencies = [
 
 [[package]]
 name = "pygamest"
-version = "0.3.107"
+version = "0.3.110"
 dependencies = [
  "chacha20poly1305",
  "egui-starfish-we",
@@ -6266,8 +6266,8 @@ dependencies = [
 
 [[package]]
 name = "starfish-codec"
-version = "0.9.82"
-source = "git+https://github.com/GuYeying/starfish#535b2142082c72311b17a66dbf9ad8ec2da3512d"
+version = "0.9.83"
+source = "git+https://github.com/GuYeying/starfish#c0e9c7bce9707a7f6a0820a2a69c57440dd0adbd"
 dependencies = [
  "flate2",
  "sha2",
@@ -6302,8 +6302,8 @@ dependencies = [
 
 [[package]]
 name = "starfish-ds"
-version = "0.9.82"
-source = "git+https://github.com/GuYeying/starfish#535b2142082c72311b17a66dbf9ad8ec2da3512d"
+version = "0.9.83"
+source = "git+https://github.com/GuYeying/starfish#c0e9c7bce9707a7f6a0820a2a69c57440dd0adbd"
 dependencies = [
  "starfish-debug",
 ]

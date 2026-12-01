@@ -77,7 +77,7 @@ def worlds_from(locals_, nb, bones):
 
 def truth_worlds(fine, tau, nb, bones):
     """真值：在密集采样里找 tau 两侧的帧，局部 TRS 线性插值后乘出世界矩阵。"""
-    ft, fl = fine["times"], fine["locals"]
+    ft, fl = fine["times"].tolist(), fine["locals"].tolist()
     i = 0
     while i + 1 < len(ft) and ft[i + 1] <= tau:
         i += 1
@@ -100,14 +100,15 @@ def make_player(m, baked):
     for b in bones:
         sb.add_joint(b["name"], b["parent"], b["t"], b["r"], b["s"])
     ab = pygame_ozz.AnimationBuilder("check")
-    for i, t in enumerate(baked["times"]):
-        ab.add_frame(t, baked["locals"][i * nb * 10:(i + 1) * nb * 10])
+    bt, bl = baked["times"].tolist(), baked["locals"].tolist()
+    for i, t in enumerate(bt):
+        ab.add_frame(t, bl[i * nb * 10:(i + 1) * nb * 10])
     return pygame_ozz.player_from_bytes(sb.to_bytes(), ab.to_bytes()), bones
 
 
 def count_flips(baked):
     """关键帧里同骨相邻帧四元数反号的处数（烘焙侧的正常现象，供参考）。"""
-    nb, frames, loc = baked["bones"], baked["frames"], baked["locals"]
+    nb, frames, loc = baked["bones"], baked["frames"], baked["locals"].tolist()
     flips = 0
     worst = 1.0
     for j in range(nb):
