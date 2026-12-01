@@ -1,42 +1,18 @@
-# modelparse_anim —— 骨骼动画（modelparse 解析 + ozz 采样 + GPU 蒙皮渲染）
+# modelparse_anim —— 骨骼动画：一个 glTF 进来，一个会动的人出去
 #
-# 这条链是三段接起来的：
-#   1. pygame_modelparse 把 glTF/COLLADA 读成 glTF Document，吐 mesh()（含
-#      bones 骨架、每顶点 joints/weights、skins() 逆绑定矩阵）和 bake()
-#      （动画按 fps 采样成每骨局部 TRS）
-#   2. 那些数据喂 pygame_ozz 的 SkeletonBuilder / AnimationBuilder 写成
-#      标准 .ozz 字节，Player 每帧 sample(ratio) 出**骨世界矩阵**
-#   3. 自定义管线（对照 render.py）在顶点着色器里做蒙皮：
-#      p' = Σ w_i · (骨世界矩阵_i × 逆绑定矩阵_i) · p
+# 三件事，各占一段：
+#   1. 载入：mesh() 一次给元数据 + 顶点/索引字节；bounds 用来摆到镜头里
+#   2. 动画：bones → ozz 骨架；bake() 采样 → ozz 动画；开一个 player
+#   3. 每帧：sample(进度) → 上传骨世界矩阵 → 画
 #
-# 与 render.py 的区别：那个是静态姿态通用着色器，这个是**会动的**——
-# 骨矩阵每帧从 ozz 拿，逆绑定只在建组时写一次。
+# 蒙皮在顶点着色器里做：p' = Σ w·(骨世界 × 逆绑定)·p。
+# 逆绑定是常量，建场景时上传一次；每帧只传会变的骨世界矩阵。
 #
-# 两份资产：cesium_man 21 骨 + 贴图 + 2s 走路（形变明显，主案例）；
-# rigged_simple 4 骨，动画是绕自身长轴的**扭转**——锥体左右对称，肉眼
-# 几乎看不出形变，但骨矩阵确实在转（Bone.001 到 33°），用来验证小骨架
-# 也不掉链子。
+# 要改顶点数据（自己刷权重之类）就用 mesh(arrays=True) 拿列表；
+# 这里纯渲染，arrays=False + layout 直接拿字节，一行都不用拼。
 #
-# 动画看着别扭时先跑同目录的 check_interp.py：它把 ozz 采样和 600fps 的
-# 密集烘焙真值逐时间点比对（位置/旋转），能区分"数据错"和"资产本身就这样"。
-# 两个容易踩的坑都发生在 ozz 写出侧，已在 AnimationBuilder 里处理：
-# 存档 timepoints 必须是 0..1 的比例值（不是秒），同骨相邻键的四元数必须
-# 在同一个半球（nlerp 没有最短路径判断，反号会绕长弧）。
-#
-# 还有一个坑在蒙皮这一侧：想让模型适配镜头，**不能**在蒙皮前把顶点缩小。
-# 蒙皮 p' = Σ w·(world·ibm)·p 是仿射变换，平移分量是原始骨骼尺度，顶点
-# 先缩到半径 1.6、骨矩阵仍按原始尺寸绕关节转，等于给每根骨多叠了
-# (T_j(c)−c) 的位移，离几何中心越远被拽得越狠——一摆姿势整块网格就向中心
-# 收缩、局部拉成一片"旗"。缩放和居中一律放进模型矩阵，蒙皮永远用原始坐标。
-#
-# 还有一处是「怎么把数据塞进去」：顶点交错、索引、居中参数都不用自己循环。
-# mesh(arrays=False, layout=[...]) 一次展平就同时给元数据（bones/groups/
-# bounds）和两组现成字节——vertex_bytes 按 layout 排好、index_bytes 是基址
-# 已减的 u16，直接 ac.mesh(...) 用。逆绑定是常量，建场景时写一次缓冲，
-# 不进每帧循环。
-#
-# 按键：1-2 换模型 / 空格 暂停 / R 重新播 / ESC 退出。
-# 命令行可选：argv[1]=起始模型号 argv[2]=起始时间比例 argv[3]="still" 定格。
+# 按键：空格 暂停 / R 重播 / ESC 退出
+# 命令行：argv[1]=起始进度 0..1，argv[2]="still" 定格（截图用）
 import sys
 
 import pygame
@@ -45,18 +21,15 @@ import pygame_ozz
 
 M = pygame.math
 W, H = 900, 640
-ASSETS = "../../assets/3dmodels/"
+NAME = "cesium_man"
+MODEL = "../../assets/3dmodels/gltf/khronos/cesium_man.gltf"
+FPS = 24.0
 
-MODELS = [
-    ("cesium_man.gltf", ASSETS + "gltf/khronos/cesium_man.gltf"),
-    ("rigged_simple.gltf", ASSETS + "gltf/khronos/rigged_simple.gltf"),
-]
-
-# 顶点布局 pos3 + nrm3 + uv2 + col3 + joints4 + weights4（stride = 19 float）
-MAX_BONES = 32       # 着色器里骨矩阵数组的长度（资产没这么多骨）
-LAYOUT = ["float32x3", "float32x3", "float32x2", "float32x3",
-          "float32x4", "float32x4"]          # wgpu 顶点格式（与 ATTRS 一一对应）
+# 顶点属性（顺序即字节顺序）与对应的 wgpu 顶点格式，两行一一对齐
 ATTRS = ["position", "normal", "uv", "color", "joints", "weights"]
+LAYOUT = ["float32x3", "float32x3", "float32x2", "float32x3",
+          "float32x4", "float32x4"]
+MAX_BONES = 32        # 着色器里骨矩阵数组的长度（资产没这么多骨）
 
 WGSL = """
 struct Camera { mvp: mat4x4<f32> };
@@ -156,239 +129,142 @@ fn fs_main(i: VOut) -> @location(0) vec4<f32> {
 }
 """
 
+EYE16 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+         0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
 
-def place_params(me):
-    """居中 + 缩到球半径 1.6（顶点本身不动）。
 
-    mesh()["bounds"] 直接给包围盒与包围球：center=(min+max)/2、
-    radius=max|v−center|，和以前在 Python 里扫一遍顶点算出来的完全一样，
-    只是这一遍已经在 C 里跑完了。
+def open_model(path):
+    """读模型 + 造骨架/动画 + 开 player。
 
-    缩放宽高必须放在模型矩阵里（蒙皮之后），不能在蒙皮之前改顶点：
-    蒙皮是仿射变换 p' = Σ w·(world·ibm)·p，其中平移分量是**未缩放**的
-    骨骼尺度。顶点先缩到半径 1.6、骨矩阵仍按原始尺寸绕关节转，等价于给
-    每根骨多叠了一个 (T_j(c)−c) 的位移，离几何中心越远、被拽得越狠——
-    摆姿势时整块网格向中心收缩/拉伸，肩颈一圈直接拉成一片"旗"。
+    mesh(arrays=False, layout=...) 一次展平，同时拿到元数据（bones/groups/
+    bounds）和两组现成字节：vertex_bytes 按 layout 排好、index_bytes 是基址
+    已减的 u16，都能直接喂 ac.mesh。
     """
-    b = me["bounds"]
-    return 1.6 / (b["radius"] or 1.0), b["center"]
+    m = pygame_modelparse.load(path)
+    me = m.mesh(arrays=False, layout=ATTRS)
 
-
-def build_ozz(m, me, fps=24.0):
-    """modelparse 的 mesh()/bake() → ozz 资产字节（两步都是一次调用）。"""
     sb = pygame_ozz.SkeletonBuilder()
-    sb.add_bones(me["bones"])          # 整批转关节，不用自己 for
+    sb.add_bones(me["bones"])              # 整批转关节，父在子前的约束由它校验
 
-    anims = m.animations()
-    baked = m.bake(0, fps)
-    ab = pygame_ozz.AnimationBuilder(anims[0]["name"] if anims else "")
-    ab.add_baked(baked)                # 整批加帧，不用自己切片
-    return sb, sb.to_bytes(), ab.to_bytes(), baked
+    baked = m.bake(0, FPS)                 # 第 0 条动画，按 24fps 采样
+    ab = pygame_ozz.AnimationBuilder(m.animations()[0]["name"])
+    ab.add_baked(baked)                    # 整批加帧
+
+    player = pygame_ozz.player_from_bytes(sb.to_bytes(), ab.to_bytes())
+    return m, me, player
 
 
 async def main():
-    start = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-    start_ratio = float(sys.argv[2]) if len(sys.argv) > 2 else 0.0
-    still = len(sys.argv) > 3 and sys.argv[3] == "still"
+    progress = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0
+    still = len(sys.argv) > 2 and sys.argv[2] == "still"
 
     screen = pygame.display.set_mode((W, H))
-    cjk = pygame.font.Font("cjk", 16)
-    small = pygame.font.Font("cjk", 14)
+    font = pygame.font.Font("cjk", 16)
 
     cam = pygame.render.game_camera_perspective(50.0, W, H, W, H, 0.1, 200.0)
     cam = cam.with_view(M.mat4_translation(0.0, -0.35, -5.2))
     screen.set_camera(cam)
 
     ac = pygame.render.access()
-    shader = ac.shader(WGSL, label="skin_shader")
-    cam_buf = ac.buffer(64, label="cam")
+    shader = ac.shader(WGSL, label="skin")
+    cam_buf = ac.buffer(64, label="camera")
     model_buf = ac.buffer(64, label="model")
     bones_buf = ac.buffer(MAX_BONES * 64, label="bones")
     ibm_buf = ac.buffer(MAX_BONES * 64, label="ibm")
-    dummy = pygame.image.placeholder_surface(4)
+    dummy_tex = pygame.image.placeholder_surface(4)
 
-    scenes = []
-    for name, path in MODELS:
-        print(f"[anim] 解析 {name}")
-        m = pygame_modelparse.load(path)
-        # 一次展平拿到全部：元数据（bones/groups/bounds）+ GPU 直喂的两条
-        # bytes（顶点交错、u16 索引，每分组一条）。之后不再碰扁平数组。
-        me = m.mesh(arrays=False, layout=ATTRS)
-        mats = m.materials()
-        imgs = m.images()
-        texs = [pygame.image.load_from_bytes(i["data"]) for i in imgs]
-        bones = me["bones"]
-        skins = m.skins()
+    m, me, player = open_model(MODEL)
+    mats = m.materials()
+    textures = [pygame.image.load_from_bytes(i["data"]) for i in m.images()]
+    skins = m.skins()
+    nbones = len(me["bones"])
 
-        sb, skel, anim, baked = build_ozz(m, me)
-        player = pygame_ozz.player_from_bytes(skel, anim)
-        player.sample(0.0)
-        m0 = player.model_matrices()
+    # 居中 + 缩到球半径 1.6，一律放模型矩阵（蒙皮之后）。
+    # 别在蒙皮前缩顶点：骨矩阵的平移还是原始尺寸，摆姿势会把网格往中心拽。
+    b = me["bounds"]
+    scale = 1.6 / b["radius"]
+    c = b["center"]
+    model_mat = M.mat4_translation(-c[0] * scale, -c[1] * scale, -c[2] * scale)
+    model_mat = model_mat.mul_mat4(M.mat4_scale(scale, scale, scale))
 
-        print(f"   format={m.format()} 三角={m.triangles()} 骨={sb.count()} "
-              f"蒙皮={len(skins)} 动画帧={baked['frames']} "
-              f"时长={player.duration():.2f}s 资产={len(skel)}B+{len(anim)}B")
+    # 逆绑定：全骨、按骨骼号索引（skin 没覆盖的骨由引擎补齐），常量传一次
+    ibm = skins[0]["inverse_bind_all"] if skins else EYE16 * nbones
 
-        # 数值自检：ozz 采样出的骨世界矩阵 vs 用 bake 首帧局部 TRS 手乘一遍
-        L = baked["locals"]
-        world = []
-        worst = 0.0
-        for i in range(len(bones)):
-            k = i * 10
-            loc = M.mat4_translation(L[k], L[k + 1], L[k + 2])
-            loc = loc.mul_mat4(M.mat4_from_quat(
-                M.Quaternion(L[k + 3], L[k + 4], L[k + 5], L[k + 6])))
-            loc = loc.mul_mat4(M.mat4_scale(L[k + 7], L[k + 8], L[k + 9]))
-            if bones[i]["parent"] >= 0:
-                loc = world[bones[i]["parent"]].mul_mat4(loc)
-            world.append(loc)
-            if i * 16 + 14 < len(m0):
-                p = loc.transform_point3(M.Vector3(0.0, 0.0, 0.0))
-                for c, got in enumerate((p.x, p.y, p.z)):
-                    worst = max(worst, abs(got - m0[i * 16 + 12 + c]))
-        print(f"   骨世界位置最大偏差 {worst:.5f}（ozz 采样 vs 手乘局部 TRS）")
+    # 每个 primitive（group）一份 mesh，各配自己的材质与贴图
+    groups = []
+    for gi, g in enumerate(me["groups"]):
+        mat = mats[g["material"]]
+        mesh = ac.mesh(LAYOUT, vertices_bytes=me["vertex_bytes"][gi],
+                       index_bytes=me["index_bytes"][gi], label=f"m{gi}")
 
-        nsc, ctr = place_params(me)
+        has_tex = 1.0 if mat["color_image"] >= 0 else 0.0
+        mat_buf = ac.buffer(32, label=f"mat{gi}")
+        ac.write_buffer(mat_buf, list(mat["color"]) + [
+            mat["metallic"], mat["roughness"], has_tex, float(nbones)])
 
-        # 蒙皮所用的空间全部由引擎给齐：skins() 的 inverse_bind 里已经右乘过
-        # 网格节点世界矩阵的逆，绑定姿态下 骨世界 × 逆绑定 = 单位阵，蒙皮结果
-        # 直接落在场景空间。这里只做居中 + 缩放，不再自己拼任何校正旋转。
-        model_mat = M.mat4_identity()
-        covered = 0
-        if skins:
-            oc = M.Vector3(ctr[0], ctr[1], ctr[2])
-            model_mat = M.mat4_translation(-oc.x * nsc, -oc.y * nsc, -oc.z * nsc)
-            model_mat = model_mat.mul_mat4(M.mat4_scale(nsc, nsc, nsc))
-            covered = len(skins[0]["joints"])
+        tex = textures[mat["color_image"]] if has_tex else dummy_tex
+        bind = ac.bind_group([
+            (0, "uniform", cam_buf),
+            (1, "uniform", model_buf),
+            (2, "uniform", mat_buf),
+            (3, "texture", tex),
+            (4, "sampler", None),
+            (5, "uniform", bones_buf),
+            (6, "uniform", ibm_buf),
+        ], label=f"bind{gi}")
+        pipe = ac.pipeline(shader, mesh, [bind],
+                           cull="none" if mat["double_sided"] else "back",
+                           blend="opaque", depth_mode="standard",
+                           depth_write=True, label=f"pipe{gi}")
+        groups.append((pipe, bind, mesh))
 
-        # 逆绑定：inverse_bind_all 已经是**全骨**的（皮肤里那几根用文件里的，
-        # 没进 skin 的按 rest 世界矩阵补），按骨骼号直接索引——案例里不再需要
-        # 任何矩阵求逆。
-        if skins:
-            ibm_flat = skins[0]["inverse_bind_all"]
-        else:
-            eye16 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
-                     0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-            ibm_flat = eye16 * len(bones)
+    ac.write_buffer(ibm_buf, ibm)
+    ac.write_buffer(model_buf, model_mat.to_cols_array())
 
-        # 绑定姿态自检：rest 骨世界（bones[j]["world"]，引擎一并给出）×
-        # 逆绑定 必须是单位阵，否则蒙皮矩阵里还留着一个固定旋转，动画一动
-        # 就会把顶点绕错轴拧。
-        eye = M.mat4_identity().to_cols_array()
-        spread = 0.0
-        for j in range(len(bones)):
-            kk = M.mat4_from_cols_array(bones[j]["world"]).mul_mat4(
-                M.mat4_from_cols_array(ibm_flat[j * 16:(j + 1) * 16])
-            ).to_cols_array()
-            spread = max(spread, max(abs(x - y) for x, y in zip(kk, eye)))
-        print(f"   绑定姿态自检 骨世界×逆绑定 与单位阵最大偏差 {spread:.5f}")
-        print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余由引擎按 rest 补齐")
-
-        groups = []
-        for gi, g in enumerate(me["groups"]):
-            mat = mats[g["material"]]
-            if g["vertex_count"] > 65000:
-                continue
-
-            mesh = ac.mesh(LAYOUT,
-                           vertices_bytes=me["vertex_bytes"][gi],
-                           index_bytes=me["index_bytes"][gi],
-                           label=f"{name}-m{g['material']}")
-            tex = texs[mat["color_image"]] if mat["color_image"] >= 0 else dummy
-            mat_buf = ac.buffer(32, label=f"{name}-mat{g['material']}")
-            bind = ac.bind_group([
-                (0, "uniform", cam_buf),
-                (1, "uniform", model_buf),
-                (2, "uniform", mat_buf),
-                (3, "texture", tex),
-                (4, "sampler", None),
-                (5, "uniform", bones_buf),
-                (6, "uniform", ibm_buf),
-            ], label=f"{name}-bind{g['material']}")
-            has_tex = 1.0 if mat["color_image"] >= 0 else 0.0
-            ac.write_buffer(mat_buf, list(mat["color"]) + [
-                mat["metallic"], mat["roughness"], has_tex, float(len(bones))])
-            pipe = ac.pipeline(
-                shader, mesh, [bind],
-                cull="none" if mat["double_sided"] else "back",
-                blend="opaque", depth_mode="standard", depth_write=True,
-                label=f"{name}-pipe{g['material']}")
-            groups.append({"mesh": mesh, "bind": bind, "pipe": pipe,
-                           "mat": mat, "buf": mat_buf, "has_tex": has_tex})
-
-        scenes.append({"name": name, "model": m, "groups": groups,
-                       "player": player, "bones": len(bones),
-                       "ibm": ibm_flat, "duration": player.duration(),
-                       "frames": baked["frames"], "textures": len(imgs),
-                       "model_mat": model_mat})
-
-    cur = start
-    t = start_ratio * max(scenes[cur]["duration"], 1e-3)
+    duration = max(player.duration(), 1e-3)
+    t = progress * duration
     paused = still
-    keys = [pygame.key.K_1, pygame.key.K_2]
-    # 逆绑定是常量：建组时写一次就够，别在每帧循环里重复上传
-    ac.write_buffer(ibm_buf, scenes[cur]["ibm"])
 
     while True:
-        dt = pygame.time.get_ticks() / 1000.0
         for e in pygame.event.get():
             if e.type == pygame.event.QUIT:
                 return
-            if e.type == pygame.event.KEYDOWN:
-                if e.key == pygame.key.K_ESCAPE:
-                    return
-                if e.key == pygame.key.K_SPACE:
-                    paused = not paused
-                if e.key == pygame.key.K_r:
-                    t = 0.0
-                for i in range(len(keys)):
-                    if e.key == keys[i]:
-                        cur = min(i, len(scenes) - 1)
-                        t = 0.0
-                        ac.write_buffer(ibm_buf, scenes[cur]["ibm"])
+            if e.type != pygame.event.KEYDOWN:
+                continue
+            if e.key == pygame.key.K_ESCAPE:
+                return
+            if e.key == pygame.key.K_SPACE:
+                paused = not paused
+            if e.key == pygame.key.K_r:
+                t = 0.0
 
-        sc = scenes[cur]
         if not paused:
-            t = (t + 0.016) % max(sc["duration"], 1e-3)
-        ratio = min(t / max(sc["duration"], 1e-3), 1.0)
+            t = (t + 1.0 / 60.0) % duration
+        ratio = t / duration
 
-        # ozz 采样 → 骨世界矩阵；不足 MAX_BONES 的补单位矩阵
-        sc["player"].sample(ratio)
-        bm = sc["player"].model_matrices()
-        bone_flat = bm + [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
-                          0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] * (
-            MAX_BONES - len(bm) // 16)
+        # ozz 采样出骨世界矩阵，补满着色器数组；只传这份每帧会变的
+        player.sample(ratio)
+        bones = player.model_matrices()
+        bones += EYE16 * (MAX_BONES - len(bones) // 16)
         pygame.render.write_camera_mvp(cam_buf, cam.mvp())
-        ac.write_buffer(model_buf, sc["model_mat"].to_cols_array())
-        ac.write_buffer(bones_buf, bone_flat)
+        ac.write_buffer(bones_buf, bones)
 
         with screen.render() as rt:
             rt.fill((12, 13, 20))
             with screen.raw_render(depth=True) as p:
-                p.push_debug_group("skin")
-                for g in sc["groups"]:
-                    p.set_pipeline(g["pipe"])
-                    p.set_bind_group(0, g["bind"])
-                    p.draw_mesh(g["mesh"])
-                p.pop_debug_group()
+                for pipe, bind, mesh in groups:
+                    p.set_pipeline(pipe)
+                    p.set_bind_group(0, bind)
+                    p.draw_mesh(mesh)
 
             pygame.gfxdraw.clear_camera(rt)
-            lines = [
-                f"modelparse + ozz 骨骼动画 —— {sc['name']}",
-                f"format={sc['model'].format()}  骨={sc['bones']}  "
-                f"三角={sc['model'].triangles()}  贴图={sc['textures']}",
-                f"动画帧={sc['frames']}  时长={sc['duration']:.2f}s  "
-                f"进度={ratio * 100:.0f}%  暂停={paused}",
-                "蒙皮：Σ w·(骨世界 × 逆绑定) 在顶点着色器算  1-2 换模型  空格 暂停  R 重播",
-            ]
-            left = -W * 0.5 + 18
-            top = H * 0.5 - 24
-            for i, s in enumerate(lines):
-                surf = (small if i else cjk).render(s, True, (214, 220, 236))
-                pygame.gfxdraw.draw_surface(
-                    rt, surf,
-                    transform=M.mat4_translation(left + surf.get_size()[0] * 0.5,
-                                                 top - i * 26, 0))
+            hud = f"{NAME}  骨={nbones}  进度 {ratio * 100:.0f}%  "
+            hud += "暂停" if paused else "播放"
+            surf = font.render(hud, True, (214, 220, 236))
+            pygame.gfxdraw.draw_surface(
+                rt, surf,
+                transform=M.mat4_translation(
+                    -W * 0.5 + 18 + surf.get_size()[0] * 0.5, H * 0.5 - 24, 0))
 
         pygame.display.flip()
         pygame.time.delay(8)
