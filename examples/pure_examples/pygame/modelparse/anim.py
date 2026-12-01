@@ -29,6 +29,11 @@
 # (T_j(c)−c) 的位移，离几何中心越远被拽得越狠——一摆姿势整块网格就向中心
 # 收缩、局部拉成一片"旗"。缩放和居中一律放进模型矩阵，蒙皮永远用原始坐标。
 #
+# 还有一处是「怎么把数据塞进去」：顶点交错、索引、居中参数都不用自己循环。
+# mesh() 顺带给 bounds（包围盒 + 包围球），m.vertex_bytes(layout) 一条调用
+# 就吐出按 layout 排好的交错字节，索引走 ac.mesh(indices=...) 列表口；
+# 逆绑定是常量，建场景时写一次缓冲，不进每帧循环。
+#
 # 按键：1-2 换模型 / 空格 暂停 / R 重新播 / ESC 退出。
 # 命令行可选：argv[1]=起始模型号 argv[2]=起始时间比例 argv[3]="still" 定格。
 import sys
@@ -148,8 +153,12 @@ fn fs_main(i: VOut) -> @location(0) vec4<f32> {
 """
 
 
-def norm_params(pos):
-    """只算"居中 + 缩到球半径 1.6"的参数，顶点本身不动。
+def place_params(me):
+    """居中 + 缩到球半径 1.6（顶点本身不动）。
+
+    mesh()["bounds"] 直接给包围盒与包围球：center=(min+max)/2、
+    radius=max|v−center|，和以前在 Python 里扫一遍顶点算出来的完全一样，
+    只是这一遍已经在 C 里跑完了。
 
     缩放宽高必须放在模型矩阵里（蒙皮之后），不能在蒙皮之前改顶点：
     蒙皮是仿射变换 p' = Σ w·(world·ibm)·p，其中平移分量是**未缩放**的
@@ -157,17 +166,8 @@ def norm_params(pos):
     每根骨多叠了一个 (T_j(c)−c) 的位移，离几何中心越远、被拽得越狠——
     摆姿势时整块网格向中心收缩/拉伸，肩颈一圈直接拉成一片"旗"。
     """
-    n = len(pos) // 3
-    lo = [min(pos[i::3]) for i in range(3)]
-    hi = [max(pos[i::3]) for i in range(3)]
-    ctr = [(lo[i] + hi[i]) * 0.5 for i in range(3)]
-    r = 0.0
-    for i in range(n):
-        dx, dy, dz = (pos[i * 3] - ctr[0], pos[i * 3 + 1] - ctr[1],
-                      pos[i * 3 + 2] - ctr[2])
-        d = (dx * dx + dy * dy + dz * dz) ** 0.5
-        r = max(r, d)
-    return 1.6 / (r or 1.0), ctr
+    b = me["bounds"]
+    return 1.6 / (b["radius"] or 1.0), b["center"]
 
 
 def build_ozz(m, fps=24.0):
@@ -277,8 +277,7 @@ async def main():
                     worst = max(worst, abs(got - m0[i * 16 + 12 + c]))
         print(f"   骨世界位置最大偏差 {worst:.5f}（ozz 采样 vs 手乘局部 TRS）")
 
-        nsc, ctr = norm_params(me["positions"])
-        pos = me["positions"]          # 原始尺度交给蒙皮，缩放放到模型矩阵
+        nsc, ctr = place_params(me)
         rest = rest_worlds(bones)
 
         # 蒙皮所用的空间全部由引擎给齐：skins() 的 inverse_bind 里已经右乘过
@@ -314,27 +313,24 @@ async def main():
         print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余按 rest 推导")
 
         groups = []
-        for g in me["groups"]:
+        # 顶点交错缓冲：一次调用按 layout 排好（每个分组一条 bytes，顺序与
+        # me["groups"] 一致），Python 侧那条"每顶点 6 段切片"的装配循环整段
+        # 没了。索引也直接走列表口，不再 to_bytes + join。
+        vbuf = m.vertex_bytes(["position", "normal", "uv", "color",
+                               "joints", "weights"])
+        for gi, g in enumerate(me["groups"]):
             mat = mats[g["material"]]
             v0, vn = g["vertex_start"], g["vertex_count"]
             i0, ic = g["index_start"], g["index_count"]
             if vn > 65000:
                 continue
-            verts = []
-            for v in range(v0, v0 + vn):
-                b = v * 3
-                verts += pos[b:b + 3]
-                verts += me["normals"][b:b + 3]
-                verts += me["uvs"][v * 2:v * 2 + 2]
-                verts += me["colors"][b:b + 3]
-                verts += me["joints"][v * 4:v * 4 + 4]
-                verts += me["weights"][v * 4:v * 4 + 4]
-            idx = [i - v0 for i in me["indices"][i0:i0 + ic]]
-            index_bytes = b"".join(i.to_bytes(2, "little") for i in idx)
+            idx = me["indices"][i0:i0 + ic]
+            if v0:
+                idx = [i - v0 for i in idx]
 
             mesh = ac.mesh(["float32x3", "float32x3", "float32x2", "float32x3",
                             "float32x4", "float32x4"],
-                           verts, index_bytes=index_bytes,
+                           vertices_bytes=vbuf[gi], indices=idx,
                            label=f"{name}-m{g['material']}")
             tex = texs[mat["color_image"]] if mat["color_image"] >= 0 else dummy
             mat_buf = ac.buffer(32, label=f"{name}-mat{g['material']}")
@@ -368,6 +364,8 @@ async def main():
     t = start_ratio * max(scenes[cur]["duration"], 1e-3)
     paused = still
     keys = [pygame.key.K_1, pygame.key.K_2]
+    # 逆绑定是常量：建组时写一次就够，别在每帧循环里重复上传
+    ac.write_buffer(ibm_buf, scenes[cur]["ibm"])
 
     while True:
         dt = pygame.time.get_ticks() / 1000.0
@@ -385,6 +383,7 @@ async def main():
                     if e.key == keys[i]:
                         cur = min(i, len(scenes) - 1)
                         t = 0.0
+                        ac.write_buffer(ibm_buf, scenes[cur]["ibm"])
 
         sc = scenes[cur]
         if not paused:
@@ -400,7 +399,6 @@ async def main():
         pygame.render.write_camera_mvp(cam_buf, cam.mvp())
         ac.write_buffer(model_buf, sc["model_mat"].to_cols_array())
         ac.write_buffer(bones_buf, bone_flat)
-        ac.write_buffer(ibm_buf, sc["ibm"])
 
         with screen.render() as rt:
             rt.fill((12, 13, 20))
