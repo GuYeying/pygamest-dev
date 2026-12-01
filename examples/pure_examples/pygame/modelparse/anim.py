@@ -23,6 +23,12 @@
 # 存档 timepoints 必须是 0..1 的比例值（不是秒），同骨相邻键的四元数必须
 # 在同一个半球（nlerp 没有最短路径判断，反号会绕长弧）。
 #
+# 还有一个坑在蒙皮这一侧：想让模型适配镜头，**不能**在蒙皮前把顶点缩小。
+# 蒙皮 p' = Σ w·(world·ibm)·p 是仿射变换，平移分量是原始骨骼尺度，顶点
+# 先缩到半径 1.6、骨矩阵仍按原始尺寸绕关节转，等于给每根骨多叠了
+# (T_j(c)−c) 的位移，离几何中心越远被拽得越狠——一摆姿势整块网格就向中心
+# 收缩、局部拉成一片"旗"。缩放和居中一律放进模型矩阵，蒙皮永远用原始坐标。
+#
 # 按键：1-2 换模型 / 空格 暂停 / R 重新播 / ESC 退出。
 # 命令行可选：argv[1]=起始模型号 argv[2]=起始时间比例 argv[3]="still" 定格。
 import sys
@@ -142,8 +148,15 @@ fn fs_main(i: VOut) -> @location(0) vec4<f32> {
 """
 
 
-def normalize_pos(pos):
-    """居中 + 缩到球半径 1.6（组间共用同一套变换）。"""
+def norm_params(pos):
+    """只算"居中 + 缩到球半径 1.6"的参数，顶点本身不动。
+
+    缩放宽高必须放在模型矩阵里（蒙皮之后），不能在蒙皮之前改顶点：
+    蒙皮是仿射变换 p' = Σ w·(world·ibm)·p，其中平移分量是**未缩放**的
+    骨骼尺度。顶点先缩到半径 1.6、骨矩阵仍按原始尺寸绕关节转，等价于给
+    每根骨多叠了一个 (T_j(c)−c) 的位移，离几何中心越远、被拽得越狠——
+    摆姿势时整块网格向中心收缩/拉伸，肩颈一圈直接拉成一片"旗"。
+    """
     n = len(pos) // 3
     lo = [min(pos[i::3]) for i in range(3)]
     hi = [max(pos[i::3]) for i in range(3)]
@@ -154,13 +167,7 @@ def normalize_pos(pos):
                       pos[i * 3 + 2] - ctr[2])
         d = (dx * dx + dy * dy + dz * dz) ** 0.5
         r = max(r, d)
-    k = 1.6 / (r or 1.0)
-    out = []
-    for i in range(n):
-        out.extend([(pos[i * 3] - ctr[0]) * k,
-                    (pos[i * 3 + 1] - ctr[1]) * k,
-                    (pos[i * 3 + 2] - ctr[2]) * k])
-    return out
+    return 1.6 / (r or 1.0), ctr
 
 
 def build_ozz(m, fps=24.0):
@@ -270,7 +277,8 @@ async def main():
                     worst = max(worst, abs(got - m0[i * 16 + 12 + c]))
         print(f"   骨世界位置最大偏差 {worst:.5f}（ozz 采样 vs 手乘局部 TRS）")
 
-        pos = normalize_pos(me["positions"])
+        nsc, ctr = norm_params(me["positions"])
+        pos = me["positions"]          # 原始尺度交给蒙皮，缩放放到模型矩阵
         rest = rest_worlds(bones)
 
         # 骨架世界矩阵与 glTF 的逆绑定矩阵不一定是同一套空间：polysmelt 内部
@@ -291,7 +299,14 @@ async def main():
                     skins[0]["inverse_bind"][k * 16:(k + 1) * 16]))
                 aa, bb = kk.to_cols_array(), c.to_cols_array()
                 spread = max(spread, max(abs(x - y) for x, y in zip(aa, bb)))
-            model_mat = inv_rigid(c)
+            # 蒙皮在原始尺度上算完，再统一做 校正 C / 缩放 / 居中。
+            # 居中的中心点必须先过一遍 C⁻¹：C 是 Y-up→Z-up 的旋转，直接把
+            # glTF 空间的中心减掉，等于往镜头方向推了一段（模型会变大跑偏）。
+            inv_c = inv_rigid(c)
+            oc = inv_c.transform_point3(M.Vector3(ctr[0], ctr[1], ctr[2]))
+            model_mat = M.mat4_translation(-oc.x * nsc, -oc.y * nsc, -oc.z * nsc)
+            model_mat = model_mat.mul_mat4(M.mat4_scale(nsc, nsc, nsc))
+            model_mat = model_mat.mul_mat4(inv_c)
             covered = len(skins[0]["joints"])
             print(f"   空间差 C 一致性 {spread:.5f}，已用 C⁻¹ 校正模型矩阵")
 
