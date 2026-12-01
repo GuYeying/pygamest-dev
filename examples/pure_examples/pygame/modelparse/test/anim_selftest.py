@@ -33,7 +33,7 @@
 # 收缩、局部拉成一片"旗"。缩放和居中一律放进模型矩阵，蒙皮永远用原始坐标。
 #
 # 还有一处是「怎么把数据塞进去」：顶点交错、索引、居中参数都不用自己循环。
-# mesh(arrays=False, layout=[...]) 一次展平就同时给元数据（bones/groups/
+# mesh(layout=[...]) 一次展平就同时给元数据（bones/groups/
 # bounds）和两组现成字节——vertex_bytes 按 layout 排好、index_bytes 是基址
 # 已减的 u16，直接 ac.mesh(...) 用。逆绑定是常量，建场景时写一次缓冲，
 # 不进每帧循环。

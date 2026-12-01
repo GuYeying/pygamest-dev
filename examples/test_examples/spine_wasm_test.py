@@ -19,6 +19,9 @@ async def main():
     screen.set_camera(pygame.render.game_camera_ortho(800, 600, 800, 600))
     j_bytes = await pygame.io.fetch("assets/spineboy/spineboy-ess.json")
     a_bytes = await pygame.io.fetch("assets/spineboy/spineboy.atlas")
+    if j_bytes is None or a_bytes is None:
+        print("[wasm-spine] SKIP 桌面端没有 io.fetch（本用例只跑 wasm）")
+        return
     st("io.fetch 异步供数", j_bytes is not None and len(j_bytes) > 100)
     data, pages = pygame_spine.load_with_atlas(
         j_bytes.decode("utf-8"), a_bytes.decode("utf-8")

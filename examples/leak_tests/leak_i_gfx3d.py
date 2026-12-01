@@ -48,21 +48,22 @@ async def main():
 
             # ② shape3d 逐帧重建（gen_* 每帧全新几何 → draw_batch 统一提交）
             # 地板（plane 渲染缺陷挂账——薄盒替代）
+            # cull 由 gen_* 烤进 batch（3D 默认 back），draw_batch 不再收这个 kwarg
             pygame.gfxdraw.draw_batch(
                 rt, pygame.gfxdraw.gen_box([-4.0, -1.5, -4.0], [4.0, -0.5, 4.0]),
-                color=(70, 74, 92), cull="back")
+                color=(70, 74, 92))
             pygame.gfxdraw.draw_batch(
                 rt, pygame.gfxdraw.gen_box([ca * 1.5 - 0.6, -0.6, sa * 1.5 - 0.6],
                                            [ca * 1.5 + 0.6, 0.6, sa * 1.5 + 0.6]),
-                color=(60, 120, 200), cull="back")
+                color=(60, 120, 200))
             pygame.gfxdraw.draw_batch(
-                rt, pygame.gfxdraw.gen_sphere(0.8), color=(200, 90, 60), cull="back",
+                rt, pygame.gfxdraw.gen_sphere(0.8), color=(200, 90, 60),
                 transform=pygame.math.mat4_translation(-2.6, 0.0, 0.5))
             pygame.gfxdraw.draw_batch(
-                rt, pygame.gfxdraw.gen_cylinder(0.6, 2.0), color=(90, 180, 110), cull="back",
+                rt, pygame.gfxdraw.gen_cylinder(0.6, 2.0), color=(90, 180, 110),
                 transform=pygame.math.mat4_translation(2.6, 0.0, 0.5))
             pygame.gfxdraw.draw_batch(
-                rt, pygame.gfxdraw.gen_cone(0.6, 1.2), color=(200, 170, 60), cull="back",
+                rt, pygame.gfxdraw.gen_cone(0.6, 1.2), color=(200, 170, 60),
                 transform=pygame.math.mat4_translation(2.6, 1.6, 0.5))
 
             # ③ polygon3d churn（六边形板，顶点随帧微动）

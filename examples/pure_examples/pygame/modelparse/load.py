@@ -83,7 +83,7 @@ async def main():
         m = pygame_modelparse.load(path)
         mesh = m.mesh()
         pos = normalize(mesh["positions"].tolist())
-        bufs = build_bufs(pos, mesh["indices"])
+        bufs = build_bufs(pos, mesh["indices"].tolist())
         glb = m.glb()
         js = m.json()
         info = m.source_info()
@@ -91,7 +91,7 @@ async def main():
         print(f"  format()   -> {m.format()}")
         print(f"  triangles()-> {m.triangles()}   vertices()-> {m.vertices()}")
         print(f"  mesh()     -> prims={mesh['prims']} verts={mesh['vertices']} "
-              f"idx={len(mesh['indices'])} bufs={len(bufs)}")
+              f"idx={mesh['indices'].len()} bufs={len(bufs)}")
         print(f"  glb()      -> {len(glb)} bytes   json() -> {len(js)} chars")
         print(f"  source_info-> {info}")
         entries.append((name, m, bufs))

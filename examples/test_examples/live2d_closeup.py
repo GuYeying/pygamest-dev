@@ -25,5 +25,5 @@ async def main():
                         buf, f"{name}.png"
                     )
                     print(f"{name} saved @frame{frame}")
-        await pygame.next_frame()
+        await pygame.tasks.yield_now()
     print("CLOSEUP DONE")

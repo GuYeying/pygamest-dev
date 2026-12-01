@@ -18,6 +18,6 @@ async def main():
         rt.update_meshes()
         if frame == 10:
             rt.draw(buf, scale=0.9)
-        await pygame.next_frame()
+        await pygame.tasks.yield_now()
     pygame.image.save(buf, "live2d_shot.png")
     print("SHOT SAVED")

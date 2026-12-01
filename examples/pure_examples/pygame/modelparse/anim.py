@@ -8,8 +8,8 @@
 # 蒙皮在顶点着色器里做：p' = Σ w·(骨世界 × 逆绑定)·p。
 # 逆绑定是常量，建场景时上传一次；每帧只传会变的骨世界矩阵。
 #
-# 要改顶点数据（自己刷权重之类）就用 mesh(arrays=True) 拿列表；
-# 这里纯渲染，arrays=False + layout 直接拿字节，一行都不用拼。
+# 要改顶点数据（自己刷权重之类）就走 mesh() 的 Array 出口：句柄在 Rust，
+# 要逐元素处理时 .tolist() 一次；这里纯渲染，layout 直接拿字节，一行都不用拼。
 #
 # 按键：空格 暂停 / R 重播 / ESC 退出
 # 命令行：argv[1]=起始进度 0..1，argv[2]="still" 定格（截图用）
@@ -136,7 +136,7 @@ EYE16 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
 def open_model(path):
     """读模型 + 造骨架/动画 + 开 player。
 
-    mesh(arrays=False, layout=...) 一次展平，同时拿到元数据（bones/groups/
+    mesh(layout=...) 一次展平，同时拿到元数据（bones/groups/
     bounds）和两组现成字节：vertex_bytes 按 layout 排好、index_bytes 是基址
     已减的 u16，都能直接喂 ac.mesh。
     """
