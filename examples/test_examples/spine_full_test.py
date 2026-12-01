@@ -102,14 +102,15 @@ async def main():
     # ── 渲染数据面 ──
     sk.update_world_transform()
     cmds = sk.render_commands()
-    chk("spineboy render_commands 非空", len(cmds) > 0, True)
+    chk("spineboy render_commands 非空", cmds.count() > 0, True)
     demo_sk = pygame_spine.Skeleton(tex_demo)
     demo_sk.set_skin("default")
     demo_sk.update_world_transform()
     demo_cmds = demo_sk.render_commands()
-    chk("demo_textured render_commands 非空（region 可无 atlas 出几何）", len(demo_cmds) == 2, True)
+    chk("demo_textured render_commands 非空（region 可无 atlas 出几何）", demo_cmds.count() == 2, True)
+    _c0 = demo_cmds.at(0)
     chk("demo 命令结构（4 顶点 6 索引 page0）",
-        len(demo_cmds[0][2]) == 8 and len(demo_cmds[0][4]) == 6 and demo_cmds[0][0] == 0, True)
+        _c0["vertices"].len() == 16 and _c0["indices"].len() == 6 and _c0["page"] == 0, True)
 
     # ── 视觉 smoke（60 帧 walk + draw_spine）──
     screen = pygame.display.set_mode((800, 600))

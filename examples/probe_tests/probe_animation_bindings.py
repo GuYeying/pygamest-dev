@@ -49,7 +49,7 @@ def probe_spine():
     sk.set_skin("default")
     sk.update_world_transform()
     print("      bone_world(0) =", sk.bone_world(0))
-    print("      render_commands() 条数 =", len(sk.render_commands()))
+    print("      render_commands() 条数 =", sk.render_commands().count())
     state = pygame_spine.AnimationState()
     print("      AnimationState().track_time() =", state.track_time())
     print("      drain_animation_events() =", sk.drain_animation_events())
