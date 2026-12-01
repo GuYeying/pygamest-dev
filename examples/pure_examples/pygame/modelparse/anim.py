@@ -31,7 +31,7 @@
 #
 # 还有一处是「怎么把数据塞进去」：顶点交错、索引、居中参数都不用自己循环。
 # mesh() 顺带给 bounds（包围盒 + 包围球），m.vertex_bytes(layout) 一条调用
-# 就吐出按 layout 排好的交错字节，索引走 ac.mesh(indices=...) 列表口；
+# 就吐出按 layout 排好的交错字节，索引由 index_bytes() 直接给字节；
 # 逆绑定是常量，建场景时写一次缓冲，不进每帧循环。
 #
 # 按键：1-2 换模型 / 空格 暂停 / R 重新播 / ESC 退出。
@@ -172,7 +172,7 @@ def place_params(me):
 
 def build_ozz(m, fps=24.0):
     """modelparse 的骨数据 → ozz 资产字节。"""
-    me = m.mesh()
+    me = m.mesh(arrays=False)          # 只要骨架，别造扁平数组
     bones = me["bones"]
     sb = pygame_ozz.SkeletonBuilder()
     for b in bones:
@@ -242,7 +242,7 @@ async def main():
     for name, path in MODELS:
         print(f"[anim] 解析 {name}")
         m = pygame_modelparse.load(path)
-        me = m.mesh()
+        me = m.mesh(arrays=False)      # 只要元数据；顶点/索引走两条 bytes 口
         mats = m.materials()
         imgs = m.images()
         texs = [pygame.image.load_from_bytes(i["data"]) for i in imgs]
@@ -313,24 +313,20 @@ async def main():
         print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余按 rest 推导")
 
         groups = []
-        # 顶点交错缓冲：一次调用按 layout 排好（每个分组一条 bytes，顺序与
-        # me["groups"] 一致），Python 侧那条"每顶点 6 段切片"的装配循环整段
-        # 没了。索引也直接走列表口，不再 to_bytes + join。
+        # 顶点/索引都不进 Python 的 list：vertex_bytes 按 layout 交错好、每组
+        # 一条；index_bytes 每组一条 u16（基址已减）。mesh(arrays=False) 也就
+        # 不再造那 7 条扁平数组，只给 bones/groups/bounds 这些元数据。
         vbuf = m.vertex_bytes(["position", "normal", "uv", "color",
                                "joints", "weights"])
+        ibuf = m.index_bytes()
         for gi, g in enumerate(me["groups"]):
             mat = mats[g["material"]]
-            v0, vn = g["vertex_start"], g["vertex_count"]
-            i0, ic = g["index_start"], g["index_count"]
-            if vn > 65000:
+            if g["vertex_count"] > 65000:
                 continue
-            idx = me["indices"][i0:i0 + ic]
-            if v0:
-                idx = [i - v0 for i in idx]
 
             mesh = ac.mesh(["float32x3", "float32x3", "float32x2", "float32x3",
                             "float32x4", "float32x4"],
-                           vertices_bytes=vbuf[gi], indices=idx,
+                           vertices_bytes=vbuf[gi], index_bytes=ibuf[gi],
                            label=f"{name}-m{g['material']}")
             tex = texs[mat["color_image"]] if mat["color_image"] >= 0 else dummy
             mat_buf = ac.buffer(32, label=f"{name}-mat{g['material']}")
