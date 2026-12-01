@@ -117,6 +117,7 @@ async def main():
     frame_no = 0
     first_y = y0
     asserted = False
+    clock = pygame.time.Clock()
     while True:
         for e in pygame.event.get():
             if e.type == pygame.event.QUIT:
@@ -124,8 +125,12 @@ async def main():
             if e.type == pygame.event.KEYDOWN and e.key == pygame.key.K_ESCAPE:
                 return
 
-        n = world.step_frame(1.0 / 60.0)
-        if frame_no == 0:
+        # 帧限速 + **真实帧时长**：step_frame 是累加器语义，喂固定 1/60
+        # 会让仿真速度随帧率漂移（不锁帧实测 80~250 fps → 1.3~4 倍速，
+        # 画面就成了"运动不连贯、像跳过几毫秒"）
+        dt = clock.tick(60) / 1000.0
+        n = world.step_frame(dt)
+        if frame_no == 2:  # 首帧 dt≈0（Clock 首次 tick 只含建窗时间）——热身后再断言
             st("step_frame 返回步数 ≥1", n >= 1)
         rp.collect(world, draw, sink)
         if frame_no == 0:
@@ -164,37 +169,43 @@ async def main():
             st("触发器 stopped 事件", "stopped" in kinds)
             st("drain_events 元组形态", all(len(e) == 3 for e in evs))
             # ── 弹簧关节（rapier spring；debug joints=True 线段配色）──
-            s1 = world.insert(
+            # 断言在**独立 scratch 世界**里连步 90 次：可见世界若一帧连步
+            # 90 次 = 画面瞬移 1.5 s（就是"运行中跳一下"的根因）——
+            # 断言只验证 API 行为，不该推进正在显示的这个世界
+            sw = rp.PhysicsWorld(gravity=(0.0, -9.81))
+            s1 = sw.insert(
                 rp.RigidBodyBuilder("dynamic", translation=(-4.0, 8.0)),
                 rp.ColliderBuilder("ball", radius=0.3))[0]
-            s2 = world.insert(
+            s2 = sw.insert(
                 rp.RigidBodyBuilder("dynamic", translation=(4.0, 8.0)),
                 rp.ColliderBuilder("ball", radius=0.3))[0]
-            jh = world.create_joint("spring", body1=s1, body2=s2,
-                                    rest_length=1.0, stiffness=50.0, damping=2.0)
+            jh = sw.create_joint("spring", body1=s1, body2=s2,
+                                 rest_length=1.0, stiffness=50.0, damping=2.0)
             st("create_joint 返回句柄", isinstance(jh, int))
             for _ in range(90):
-                world.step()
-            (ax, ay), (bx, by) = world.translation(s1), world.translation(s2)
+                sw.step()
+            (ax, ay), (bx, by) = sw.translation(s1), sw.translation(s2)
             dist = ((ax - bx) ** 2 + (ay - by) ** 2) ** 0.5
             st("弹簧收拢（初距 8 → <3）", dist < 3.0)
-            st("remove_joint 生效", world.remove_joint(jh) is True)
-            st("remove_joint 二次 False", world.remove_joint(jh) is False)
+            st("remove_joint 生效", sw.remove_joint(jh) is True)
+            st("remove_joint 二次 False", sw.remove_joint(jh) is False)
             try:
-                world.create_joint("spring", body1=s1, body2=s2,
-                                   rest_length=0.0, stiffness=50.0, damping=2.0)
+                sw.create_joint("spring", body1=s1, body2=s2,
+                                rest_length=0.0, stiffness=50.0, damping=2.0)
                 st("rest_length<=0 ValueError", False)
             except ValueError:
                 st("rest_length<=0 ValueError", True)
 
             # ── 体素碰撞体（rapier 0.36 原生 voxels）──
+            # 同走 scratch 世界（broad_phase 需要 insert 后先步一次，不该
+            # 让可见世界多走一步）
             vox_body = rp.RigidBodyBuilder("fixed", translation=(8.0, 0.0))
             vox_col = rp.ColliderBuilder("voxels", voxel_size=0.5,
                                          voxels=[0, 0, 1, 0, 0, 1, 1, 1, 2, 1, 2, 0])
-            vbh, _ = world.insert(vox_body, vox_col)
-            world.step()  # broad_phase 时约：insert 后须 step 一次方可查询
+            vbh, _ = sw.insert(vox_body, vox_col)
+            sw.step()  # broad_phase 时约：insert 后须 step 一次方可查询
             st("voxels 构建插入", isinstance(vbh, int))
-            vhit = world.cast_ray((8.0, 3.0), (0.0, -1.0), None)
+            vhit = sw.cast_ray((8.0, 3.0), (0.0, -1.0), None)
             st("cast_ray 命中体素墙（顶面 y=1.0，格子 (c+0.5)×s 语义）", vhit is not None and abs(vhit[1] - 2.0) < 0.05)
             asserted = True
             print("[rapier-test] SUMMARY",
