@@ -281,55 +281,36 @@ async def main():
         pos = me["positions"]          # 原始尺度交给蒙皮，缩放放到模型矩阵
         rest = rest_worlds(bones)
 
-        # 骨架世界矩阵与 glTF 的逆绑定矩阵不一定是同一套空间：polysmelt 内部
-        # 是 Z-up，glTF 资产是 Y-up，差一个固定的旋转 C。rest 姿态下
-        # rest_world × ibm 对所有骨都等于同一个 C——说明 IBM 是 Y-up 空间的，
-        # 而骨世界矩阵是 Z-up 的。蒙皮矩阵要共轭成 C·(world·ibm)·C⁻¹，
-        # 等价于把模型矩阵左乘 C⁻¹（顶点和骨都回到 Y-up），否则整具模型歪 90°。
-        c = M.mat4_identity()
+        # 蒙皮所用的空间全部由引擎给齐：skins() 的 inverse_bind 里已经右乘过
+        # 网格节点世界矩阵的逆，绑定姿态下 骨世界 × 逆绑定 = 单位阵，蒙皮结果
+        # 直接落在场景空间。这里只做居中 + 缩放，不再自己拼任何校正旋转。
         model_mat = M.mat4_identity()
         covered = 0
         if skins:
-            ci = skins[0]["joints"][0]
-            c = rest[ci].mul_mat4(M.mat4_from_cols_array(
-                skins[0]["inverse_bind"][0:16]))
-            spread = 0.0
-            for k, j in enumerate(skins[0]["joints"]):
-                kk = rest[j].mul_mat4(M.mat4_from_cols_array(
-                    skins[0]["inverse_bind"][k * 16:(k + 1) * 16]))
-                aa, bb = kk.to_cols_array(), c.to_cols_array()
-                spread = max(spread, max(abs(x - y) for x, y in zip(aa, bb)))
-            # 蒙皮在原始尺度上算完，再统一做 校正 C / 缩放 / 居中。
-            # 居中的中心点必须先过一遍 C⁻¹：C 是 Y-up→Z-up 的旋转，直接把
-            # glTF 空间的中心减掉，等于往镜头方向推了一段（模型会变大跑偏）。
-            # IBM 已经补过 C⁻¹，蒙皮结果回到 glTF 空间（Y-up），
-            # 所以模型矩阵只做居中+缩放，不再需要 inv_c。
-            inv_c = inv_rigid(c)
             oc = M.Vector3(ctr[0], ctr[1], ctr[2])
             model_mat = M.mat4_translation(-oc.x * nsc, -oc.y * nsc, -oc.z * nsc)
             model_mat = model_mat.mul_mat4(M.mat4_scale(nsc, nsc, nsc))
             covered = len(skins[0]["joints"])
-            print(f"   空间差 C 一致性 {spread:.5f}，已用 C⁻¹ 校正模型矩阵")
 
-        # 逆绑定：glTF 的 IBM 本来就是 rest 骨世界矩阵的逆（右乘 C），
+        # 逆绑定：引擎给的是「场景空间」的逆绑定（= rest 骨世界矩阵的逆），
         # 但一副 skin 只给被蒙皮的那几根骨（rigged_simple 只 2/4），
         # 其余用同一公式补齐，别让它们落到单位矩阵上「钉死不动」。
         ibm_flat = []
         for j in range(len(bones)):
-            ibm_flat += inv_rigid(rest[j]).mul_mat4(c).to_cols_array()
+            ibm_flat += inv_rigid(rest[j]).to_cols_array()
         if skins:
             ibm = skins[0]["inverse_bind"]
             for k, j in enumerate(skins[0]["joints"]):
                 ibm_flat[j * 16:(j + 1) * 16] = ibm[k * 16:(k + 1) * 16]
-        # 顶点已被 polysmelt 烘成 Z-up（骨架根节点的旋转 C 进了顶点坐标），
-        # 而 glTF 的 IBM 是 Y-up 的：骨世界矩阵里含 C，再右乘 Y-up 的 IBM，
-        # 就把 C 带了两次，得到 S = C·(正确蒙皮矩阵)·C⁻¹ 的错位版本——绑定
-        # 姿态看不出（S 恒为 C），一动起来整条肢体就被拧成一片。把 C⁻¹ 补在
-        # IBM 右边，S 才是「骨骼绕关节转」的那一个，绑定姿态也回到单位阵。
-        if skins:
-            for j in range(len(bones)):
-                ibm_flat[j * 16:(j + 1) * 16] = M.mat4_from_cols_array(
-                    ibm_flat[j * 16:(j + 1) * 16]).mul_mat4(inv_c).to_cols_array()
+        # 绑定姿态自检：rest 骨世界 × 逆绑定 必须是单位阵，否则蒙皮矩阵里
+        # 还留着一个固定旋转，动画一动就会把顶点绕错轴拧。
+        eye = M.mat4_identity().to_cols_array()
+        spread = 0.0
+        for j in range(len(bones)):
+            kk = rest[j].mul_mat4(M.mat4_from_cols_array(
+                ibm_flat[j * 16:(j + 1) * 16])).to_cols_array()
+            spread = max(spread, max(abs(x - y) for x, y in zip(kk, eye)))
+        print(f"   绑定姿态自检 骨世界×逆绑定 与单位阵最大偏差 {spread:.5f}")
         print(f"   逆绑定 {covered}/{len(bones)} 根来自 skin，其余按 rest 推导")
 
         groups = []
