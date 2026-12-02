@@ -1,5 +1,5 @@
-# pygame.draw 模块专项测试（逐模块独立案例 2/N）
-# 控制台 [draw-test] 逐项断言 + 全形状样张上屏（视觉验收）
+# pygame.gfxdraw 二维图元案例（gen_* + draw_batch 全形状）
+# 控制台 [gfxdraw-test] 逐项断言 + 全形状样张上屏（视觉验收）
 # 覆盖：六形状（rect/circle/line/polygon/ellipse/arc）× 填充/描边 ×
 #       颜色形态（3元/4元/kwargs）× 半透明叠加 × gfxdraw 兼容混绘
 # 退出：ESC / 关窗
@@ -15,10 +15,10 @@ async def main():
 
     def st(name, cond):
         if cond:
-            print("[draw-test] PASS", name)
+            print("[gfxdraw-test] PASS", name)
         else:
             _fail.append(name)
-            print("[draw-test] FAIL", name)
+            print("[gfxdraw-test] FAIL", name)
 
     def no_raise(name, fn):
         try:
@@ -26,7 +26,7 @@ async def main():
             st(name, True)
         except Exception as e:
             st(name, False)
-            print("    [draw-test] 异常:", e)
+            print("    [gfxdraw-test] 异常:", e)
 
     # ── 程序化断言（帧 1；离屏 Surface 会话）──
     off = pygame.Surface((200, 120))

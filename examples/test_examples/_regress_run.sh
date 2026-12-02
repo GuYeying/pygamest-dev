@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # _regress_run.sh —— 断言案例回归网 runner（stdout 断言聚合——v1）
-# 惯例：案例内 `[xxx-test] PASS/FAIL 名称` 控制台断言（draw_test 先例）。
+# 惯例：案例内 `[xxx-test] PASS/FAIL 名称` 控制台断言（gfxdraw_test 先例）。
 # 本 runner 逐案限时运行（断言在前几帧打印完）→ 捕获 stdout → 解析
 # 聚合 → 红绿汇总。FAIL/Traceback 任何一例 = 总出口码 1。
 # 用法：bash examples/_regress_run.sh [case1 case2 ...]（缺省 = 全集）
@@ -9,7 +9,7 @@ PY="/d/Projects/Rust/pygame-rs-dev/target/release/python.exe"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 T="${REGRESS_T:-6}"   # 每案限时秒数（env REGRESS_T 可调）
 
-DEFAULT_CASES="draw_test font_test math_test image_test io_test input_test
+DEFAULT_CASES="gfxdraw_test font_test math_test image_test io_test input_test
 parity_test pip_test tasks_test rapier_test rapier3d_test fluid_test
 fluid2d_test transparent_test egui_test egui_test_windowed"
 CASES="${*:-$DEFAULT_CASES}"

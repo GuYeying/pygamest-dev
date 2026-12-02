@@ -26,7 +26,7 @@ run_case fluid_test.py 1
 run_case cube_rotate.py 1
 run_case math_test.py 1
 run_case font_test.py 1
-run_case draw_test.py 1
+run_case test_examples/gfxdraw_test.py 0
 run_case render_unify_demo.py 1
 run_case mesh_builder_demo.py 1
 run_case gfx3d_demo.py 0
