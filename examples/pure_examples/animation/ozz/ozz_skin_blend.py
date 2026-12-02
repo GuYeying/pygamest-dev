@@ -3,11 +3,17 @@
 # 和 ozz_blend.py（2D 骨骼线）的分工：那份看**混合数学**，这份看**混合接到
 # 蒙皮上**——同一套 pose 喂给 ozz 的骨矩阵，再进顶点着色器做 LBS。
 #
-# 三路混合，全部走 fold（N 层、rest 为栈级零位）：
-#   walk 底层、run 底层   三根滑杆各 0..1；walk/run 归一到 1 当底（底不满权重，
-#                         rest 会把缺额补成"半走半站"）
-#   aim  上层（mask 上半身）  底满权重时，上半身在"走路/跑步的上半身 ↔ 持枪"
-#                         之间插值，下半身一位不动
+# 三路混合，两条链路：
+#   walk 底层、run 底层   三根滑杆各 0..1；walk/run 归一到 1 当底
+#   aim  上层（mask 上半身）  上半身在"走路/跑步的上半身 ↔ 持枪"之间插值，
+#                         下半身一位不动
+#
+# 底层和顶层都用 blend，不用 fold。fold 的权重公式是 p_i = e_i·Π(1-e_k)
+# （层叠覆盖、后层优先），第一层会被后层稀释，缺额补给 rest；rest 是绑定
+# 姿态、手臂水平外展，所以 [walk 0.5, run 0.5] 实测变成
+# walk 0.5 + run 0.25 + rest 0.25 —— 那 25% 的 T-pose 手臂就是
+# "0.5/0.5 时手臂向外伸直"的真凶。blend(base, pose, w) 的 base 是满权重，
+# 恰好给出 (1-w)·base + w·pose，不掺 rest；带 mask 时又自然是覆盖语义。
 #
 # 蒙皮这条链有三段，各占一段注释：
 #   1. 逆绑定：这份 mixamo glb 的 skins() 是空的（skin 的 joint 表比展平骨架
@@ -15,7 +21,7 @@
 #      绑定姿态下 骨世界 × 逆绑定 = I，顶点原地不动。
 #   2. 顶点：mesh(layout=...) 一次拿到按 layout 排好的 vertex_bytes/index_bytes，
 #      顶点里带 joints/weights（mixamo 是 4 骨影响）。
-#   3. 每帧：fold 出 pose → model_matrices_padded 上传 bone 数组；逆绑定常量，
+#   3. 每帧：混合出 pose → model_matrices_padded 上传 bone 数组；逆绑定常量，
 #      建场景时传一次。
 #
 # 按键：空格 暂停/继续 · B 骨骼线 · ESC 退出
@@ -299,6 +305,15 @@ async def main():
     aim0 = float(sys.argv[3]) if len(sys.argv) > 3 else 0.35
     flags = set(sys.argv[4:])
     still = "still" in flags
+    # 统一归一相位：walk / run 共用同一条步态相位（周期按权重插值），
+    # 而不是各按自己的 duration 取模——后者每 7 秒才重合一次，0.5/0.5 时
+    # 两臂常处在"一前一后"，混合把前后摆动抵消、只剩外展。
+    sync = "sync" in flags
+    at = None
+    for f in flags:
+        if f.startswith("at="):
+            at = float(f[3:])
+    WALK_T, RUN_T = 1.0, 0.7
 
     screen = pygame.display.set_mode((W, H), gui=True)
     pygame.display.set_caption("ozz_skin_blend —— 滑杆三路混合 + 蒙皮")
@@ -374,7 +389,7 @@ async def main():
     ac.write_buffer(model_buf, model_mat.to_cols_array())
     pygame.render.write_camera_mvp(cam_buf, cam.mvp())
 
-    # 头颈骨号：fold 完把这两根的世界旋转还原成底层（走跑）的
+    # 头颈骨号：混合完把这两根的世界旋转还原成底层（走跑）的
     SPINE2 = skel.joint_index("mixamorig:Spine2")
     NECK = skel.joint_index("mixamorig:Neck")
     HEAD = skel.joint_index("mixamorig:Head")
@@ -405,25 +420,35 @@ async def main():
 
         if not still and not panel.paused:
             clock += dt
+        if at is not None:
+            clock = at
 
-        # ---- 采样：三段各按自己的 duration 取模（loop=True 在 Rust 侧做） ----
-        p_walk = zero_root(s_walk.pose(s_walk.phase_at(clock)))
-        p_run = zero_root(s_run.pose(s_run.phase_at(clock)))
+        # ---- 采样 ----
+        ww, wr = panel.weights()
+        if sync:
+            # 归一相位：两段都在"步态周期第几成"上对齐（同一条相位线），
+            # 周期按混合权重插值，混得越多整体越接近跑步节奏。
+            t_cycle = WALK_T * ww + RUN_T * wr
+            ph = (clock / t_cycle) % 1.0
+            p_walk = zero_root(s_walk.pose(ph))
+            p_run = zero_root(s_run.pose(ph))
+        else:
+            p_walk = zero_root(s_walk.pose(s_walk.phase_at(clock)))
+            p_run = zero_root(s_run.pose(s_run.phase_at(clock)))
         p_gun = zero_root(s_gun.pose(s_gun.phase_at(clock)))
 
-        # ---- 组装：底走/跑归一，持枪按上半身 mask 叠上去 ----
-        ww, wr = panel.weights()
-        base_layers = []
-        if ww > 0.0:
-            base_layers.append(pygame_ozz.Layer(p_walk, ww))
-        if wr > 0.0:
-            base_layers.append(pygame_ozz.Layer(p_run, wr))
-        base = pygame_ozz.fold(base_layers, rest) if base_layers else rest
+        # ---- 组装：底走/跑加权，持枪按上半身 mask 叠上去 ----
+        # 底层用 blend 而不是 fold：fold 的公式是 p_i = e_i·Π(1-e_k)，后层优先、
+        # 前层被稀释，缺额补给 rest（绑定姿态的手臂是水平的）——[0.5, 0.5] 实测
+        # 变成 walk0.5 + run0.25 + rest0.25，那 25% T-pose 就是"手臂向外伸直"。
+        if ww + wr < 1e-4:
+            base = rest
+        else:
+            base = pygame_ozz.blend(p_walk, p_run, wr, rest)
 
         pose = base
         if panel.aim > 0.0:
-            layers = base_layers + [pygame_ozz.Layer(p_gun, panel.aim, upper)]
-            pose = pygame_ozz.fold(layers, rest)
+            pose = pygame_ozz.blend(base, p_gun, panel.aim, rest, upper)
             # 头颈朝向取底层（走跑）的世界旋转——rifle_idle 是站立瞄准，头是
             # 前倾/侧转的；mask 带 Neck/Head 时会被 aim 权重拽过去。只换局部
             # 旋转不够（Spine2 还被持枪拧着，残差 ~26°），所以按世界旋转对齐：
@@ -465,7 +490,7 @@ async def main():
 
             pygame.gfxdraw.clear_camera(rt)
 
-            hud(rt, "fold：walk + run（底，归一） + 持枪（上半身 mask）", 18, H - 28,
+            hud(rt, "blend：walk + run（底，加权） + 持枪（上半身 mask）", 18, H - 28,
                 (150, 220, 255))
             hud(rt, "空格 暂停 · B 骨骼线 · ESC 退出", 18, H - 52, (255, 224, 130))
             rt.draw_ui(panel)
