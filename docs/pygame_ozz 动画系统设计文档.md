@@ -99,16 +99,40 @@ impl Clip {
 ### 3.3 Sampler
 
 ```rust
-pub struct Sampler<'a> {
-    clip: &'a Clip,
-    ctx: SamplingContext,     // 含内部输出 SoA 缓冲
+pub struct Sampler {
+    anim: Arc<Animation>,
+    ctx: SamplingContext,      // ozz 的 scratch，含内部输出 SoA 缓冲
+    duration: f32,
+    looped: bool,
+    time: f32,                 // 内部时间轴（秒）
+    speed: f32,                // 倍率，负数倒放
 }
 
-impl<'a> Sampler<'a> {
+impl Sampler {
+    // 无状态：相位由调用方给
     pub fn pose(&mut self, phase: f32) -> Pose;
     pub fn pose_into(&mut self, phase: f32, out: &mut Pose);
+
+    // 有状态：自带一条时间轴
+    pub fn advance(&mut self, dt: f32) -> f32;                 // time += dt*speed，返回相位
+    pub fn advance_by(&mut self, dt: f32, speed: f32) -> f32;  // 本次用临时倍率
+    pub fn seek(&mut self, seconds: f32);
+    pub fn seek_phase(&mut self, phase: f32);
+    pub fn time(&self) -> f32;
+    pub fn phase(&self) -> f32;
+    pub fn speed(&self) -> f32;
+    pub fn set_speed(&mut self, speed: f32);
+    pub fn finished(&self) -> bool;                            // 非循环播到头；循环恒假
+    pub fn reset(&mut self);
 }
 ```
+
+两条用法**并存**，因为需求不同：
+
+- 混合时两条动画要**相位对齐**（走跑共用一个归一相位），这时相位必须由调用方统一给，`pose(phase)` 那条路不能有内部时间轴。
+- 单条播放只想要"推进一帧、给我相位"，`advance(dt)` 省掉调用方一个 `clock` 变量和一段取模代码。
+
+`advance` 的归一规则与采样一致：循环取 `rem_euclid`（负数也对，倒放能绕回），非循环 clamp 到 `[0, duration]`。
 
 为什么不是 `Clip::pose(phase)`：`SamplingContext` 是有状态的 scratch，且同一段 Clip 一帧内可能要按**两个不同相位**各采一次（过渡期相位对齐、time warping）。所以采样开关按"播放实例"计，不按资产计。`Sampler` 不是 `Sync`，一个实例只在一个线程用。
 
@@ -147,19 +171,36 @@ pub struct Mask {
     n_joints: usize,
     skel_id: u64,
     names: Vec<String>,        // 调试 / 序列化
-    weights: Vec<Vec4>,        // n_soa 个 Vec4
+    weights: Vec<f32>,         // 逐骨，0..=1
+}
+
+pub struct MaskSpec<'a> {
+    pub names: &'a [&'a str],      // 置 1.0
+    pub indices: &'a [usize],      // 同上，按索引，省名字查找
+    pub feather: u32,
+    pub table: &'a [(&'a str, f32)],
+    pub default: f32,
+    pub root: Option<&'a str>,
 }
 
 impl Mask {
-    pub fn new(skel: &Skeleton, names: &[&str], feather: u32) -> Result<Mask, MaskError>;
+    pub fn new(skel: &Skeleton, names: &[&str], feather: u32) -> Result<Mask>;
+    pub fn from_indices(skel: &Skeleton, indices: &[usize], feather: u32) -> Result<Mask>;
+    pub fn from_table(skel: &Skeleton, table: &[(&str, f32)], default: f32, root: Option<&str>) -> Result<Mask>;
+    pub fn build(skel: &Skeleton, spec: &MaskSpec) -> Result<Mask>;
+
     pub fn weight(&self, joint: usize) -> f32;
     pub fn n_joints(&self) -> usize;
+    pub fn set_weight(&mut self, joint: usize, w: f32) -> Result<()>;   // 就地改，clamp
 }
 ```
 
 - 只含空间分布，不含时间维度；fade 时长/曲线属于 `Transition`。
 - `feather` 沿骨骼层级从显式列出的骨向子骨方向做 0→1 过渡带，`0` = 硬边界。
 - 建一次永久复用，可跨动画对、跨帧使用。
+- 构造统一走 `Mask::build`，求值顺序：铺 `default` → `root` 子树外归零 → `names`/`indices` 置 1 → `feather` 铺过渡带 → `table` 覆盖。
+- 按索引建表和按名建表实测**没有性能差**（4.4 vs 4.5 µs，53 骨）——加它是为了写法直接，不是因为快。真正便宜的是"整张表重建只要 4.4 µs"，动态遮罩每帧重建即可。
+- Python 侧的 `Mask` 是 `Arc` 共享给 `Layer` 借用的，**不暴露 `set_weight`**；要改就重建。
 
 ### 3.6 Transition
 
@@ -364,12 +405,20 @@ out = pygame_ozz.fold([
 
 ## 9. 不在本版 / 待定
 
+- **轨道触发（TrackTriggeringJob）**：上游有 `track_triggering_job`（浮点轨道跨阈值触发，带 `Edge { ratio, rising }` / `threshold` / `max_cycles`），本版不封装。它适合"按曲线值触发"，不适合"第 30 帧播脚步声"那种帧事件——后者自己存一张 `(秒, 名字)` 表查区间更直接。等真出现必须按曲线值触发的需求再接。
+- **IK（two-bone / aim）**：上游有 `ik_two_bone_job` / `ik_aim_job`，封装约 100 行。**暂不做**，等有实际姿态修正需求再说。与 rapier 的分工见下条。
+- **IK 与 rapier 的分工**：两者不重复，是上下游关系，不在一个层面上。
+  - **rapier 管"世界在哪"**：raycast / shape cast 查地面高度、查手的落点，以及 ragdoll 那种带碰撞和惯性的约束求解。
+  - **ozz 管"骨骼怎么弯"**：拿到目标点后解析求解，改的是 `Pose` 的局部旋转，不碰碰撞、不吃重力、不含惯性，一次算完。
+  - 典型串联：采样 → 混合 → rapier raycast 得到脚该踩的高度 → ozz two-bone 修正 → 蒙皮。
+  - 纯动画驱动的角色（本项目现状）用不到 rapier 的 IK；ragdoll 角色用不到 ozz 的 IK。两者可以同时存在，互不干扰。
 - **相位同步（time warping）**：`Sampler` 已支持一帧两采，warp 的比例计算留给下一版（先保证 `blend`/`fold` 主链正确）。
-- **Retargeting**：`Mask` 按语义骨而非原始骨名生成，为跨骨架复用留口。
+- **Retargeting**：`Mask` 按语义骨而非原始骨名生成，为跨骨架复用留口。同源资产（本项目三份 mixamo 53 骨）不需要。
 - **Mirroring**：采样层或资产层做。
 - **Ragdoll 混合**：物理姿态作为特殊 `Layer` 输入。
-- **动画事件**：本版靠 `Pose` 的 user channels；要事件列表再扩。
-- **多输入混合空间**：本版只做静态权重折叠，不做 2D 参数插值。
+- **动画事件**：不做。要事件就自己存 `(秒, 名字)` 列表查区间，或者直接接上游 `TrackTriggeringJob`。
+- **多输入混合空间**：不加类型。`fold` 本来就是 N 层，混合空间只是"权重怎么算"——按速度/方向算出 4 个权重再塞进 `fold` 即可，权重公式属于项目侧。
+- **动画压缩**：只加载不生成。上游 `Animation::from_archive` 能读 f16 量化资产（`Float3Key` / `QuaternionKey` 有 half 变体 + `simd_decompress`）；**生成要 ozz 的 C++ 工具集**——ozz-animation-rs 按上游定位只实现 runtime。当前 20 条动画合计 3.6 MB，不值得为它引一套 C++ 工具链。
 - **每骨 Blend Profile**：与 `Mask.feather` 对称的静态逐骨系数，可按需加。
 
 ## 10. 迁移影响
