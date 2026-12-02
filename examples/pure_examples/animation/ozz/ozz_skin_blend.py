@@ -305,15 +305,15 @@ async def main():
     aim0 = float(sys.argv[3]) if len(sys.argv) > 3 else 0.35
     flags = set(sys.argv[4:])
     still = "still" in flags
-    # 统一归一相位：walk / run 共用同一条步态相位（周期按权重插值），
-    # 而不是各按自己的 duration 取模——后者每 7 秒才重合一次，0.5/0.5 时
-    # 两臂常处在"一前一后"，混合把前后摆动抵消、只剩外展。
-    sync = "sync" in flags
+    # 相位同步默认开：walk 1.0s、run 0.7s 两个周期各按自己的 duration 取模，
+    # 相位每 7 秒才重合一次，中间一直错拍——0.5/0.5 时两腿一前一后互相抵消，
+    # 走起来忽快忽慢、一顿一顿。共用一条归一相位后输出周期单一，混得越多
+    # 整体越接近跑步节奏。`nosync` 保留旧行为用于对比。
+    nosync = "nosync" in flags
     at = None
     for f in flags:
         if f.startswith("at="):
             at = float(f[3:])
-    WALK_T, RUN_T = 1.0, 0.7
 
     screen = pygame.display.set_mode((W, H), gui=True)
     pygame.display.set_caption("ozz_skin_blend —— 滑杆三路混合 + 蒙皮")
@@ -326,6 +326,7 @@ async def main():
 
     walk_doc, me, skel, rest, upper, c_walk, c_run, c_gun = open_assets()
     s_walk, s_run, s_gun = c_walk.sampler(), c_run.sampler(), c_gun.sampler()
+    dur_walk, dur_run = c_walk.duration(), c_run.duration()
     nbones = skel.num_joints()
     mats = walk_doc.materials()
 
@@ -398,6 +399,7 @@ async def main():
     panel.walk, panel.run, panel.aim = walk0, run0, aim0
     panel.show_bones = "bones" in flags
     clock = 0.0
+    phase = 0.0          # 走/跑的共用归一相位（步态周期第几成，累加式推进）
 
     def hud(t, s, x, y, color=(210, 220, 235)):
         surf = font.render(s, True, color)
@@ -418,23 +420,32 @@ async def main():
                     panel.show_bones = not panel.show_bones
             egui.event(e)
 
+        # ---- 采样 ----
+        ww, wr = panel.weights()
+        if nosync:
+            if not still and not panel.paused:
+                clock += dt
+            if at is not None:
+                clock = at
+            p_walk = zero_root(s_walk.pose(s_walk.phase_at(clock)))
+            p_run = zero_root(s_run.pose(s_run.phase_at(clock)))
+        else:
+            # 归一相位一律累加、不从 clock 推导：周期随滑杆变化（1.0s ↔ 0.7s），
+            # 用 clock/t_cycle 算的话每拖一次滑杆相位就跳到别处，动画会一顿。
+            # 累加时滑杆只改变推进速率，相位连续。
+            t_cycle = dur_walk * ww + dur_run * wr
+            if t_cycle < 1e-6:
+                t_cycle = dur_walk
+            if not still and not panel.paused:
+                phase = (phase + dt / t_cycle) % 1.0
+            if at is not None:
+                phase = at % 1.0
+            p_walk = zero_root(s_walk.pose(phase))
+            p_run = zero_root(s_run.pose(phase))
         if not still and not panel.paused:
             clock += dt
         if at is not None:
             clock = at
-
-        # ---- 采样 ----
-        ww, wr = panel.weights()
-        if sync:
-            # 归一相位：两段都在"步态周期第几成"上对齐（同一条相位线），
-            # 周期按混合权重插值，混得越多整体越接近跑步节奏。
-            t_cycle = WALK_T * ww + RUN_T * wr
-            ph = (clock / t_cycle) % 1.0
-            p_walk = zero_root(s_walk.pose(ph))
-            p_run = zero_root(s_run.pose(ph))
-        else:
-            p_walk = zero_root(s_walk.pose(s_walk.phase_at(clock)))
-            p_run = zero_root(s_run.pose(s_run.phase_at(clock)))
         p_gun = zero_root(s_gun.pose(s_gun.phase_at(clock)))
 
         # ---- 组装：底走/跑加权，持枪按上半身 mask 叠上去 ----
