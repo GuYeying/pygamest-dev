@@ -170,6 +170,13 @@ UPPER = [
     "mixamorig:RightHand",
 ]
 
+# 对照用：只让两条手臂吃 aim，躯干和头颈一律不动。头朝向 0° 偏差，
+# 代价是持枪时躯干不前倾（右手位置偏 ~3cm）。
+UPPER_ARMS = [n for n in UPPER if "Shoulder" in n or "Arm" in n or "Hand" in n]
+
+# 对照用：躯干和手臂都跟随持枪，只把 Neck/Head 摘掉，让头颈的局部姿态留在底层。
+UPPER_NOHEAD = [n for n in UPPER if n not in ("mixamorig:Neck", "mixamorig:Head")]
+
 
 def inv4(m):
     """4x4 列主矩阵求逆（高斯-约当，够小，启动时跑 53 次）"""
@@ -248,6 +255,8 @@ class Panel(egui.UiBase):
         self.aim = 0.35
         self.show_bones = False
         self.paused = False
+        self.mask_desc = "13 骨 feather=2"
+        self.patched = True
 
     def weights(self):
         s = self.walk + self.run
@@ -267,8 +276,9 @@ class Panel(egui.UiBase):
         ww, wr = self.weights()
         base = 1.0 if (ww + wr) > 1e-4 else 0.0
         ui.label(f"底权重 walk={ww:.2f} run={wr:.2f} 合计={base:.1f}")
-        ui.label(f"上层 aim={self.aim:.2f} · mask 13 骨 feather=2")
-        ui.label("头颈朝向取底层（走跑），躯干取持枪")
+        ui.label(f"上层 aim={self.aim:.2f} · mask {self.mask_desc}")
+        ui.label("头颈朝向取底层（走跑），躯干取持枪" if self.patched
+                 else "头颈不补丁：Neck/Head 直接吃 aim 权重")
         if base < 1.0:
             ui.colored("底权重 0：缺额由 rest 补——半蹲 T 姿", 240, 180, 120)
         self.show_bones = ui.checkbox("骨骼线", self.show_bones)
@@ -280,7 +290,6 @@ def open_assets():
     me = walk_doc.mesh(layout=ATTRS)
     skel = pygame_ozz.Skeleton.from_bones(me["bones"])
     rest = skel.rest_pose()
-    upper = skel.mask(UPPER, 2)
 
     def clip_of(doc, anim, name, fps=30.0):
         return pygame_ozz.Clip.from_baked(skel, doc.bake(anim, fps), True, name)
@@ -288,7 +297,7 @@ def open_assets():
     c_walk = clip_of(walk_doc, 1, "walk")
     c_run = clip_of(pygame_modelparse.load(f"{BASE}/running.glb"), 2, "run")
     c_gun = clip_of(pygame_modelparse.load(f"{BASE}/rifle_idle.glb"), 0, "guard")
-    return walk_doc, me, skel, rest, upper, c_walk, c_run, c_gun
+    return walk_doc, me, skel, rest, c_walk, c_run, c_gun
 
 
 def zero_root(p):
@@ -324,7 +333,30 @@ async def main():
     cam = cam.with_view(pygame.math.mat4_translation(0.0, -0.35, -5.2))
     screen.set_camera(cam)
 
-    walk_doc, me, skel, rest, upper, c_walk, c_run, c_gun = open_assets()
+    walk_doc, me, skel, rest, c_walk, c_run, c_gun = open_assets()
+    # mask 四种口径，用来对比"名单+feather"和"逐骨权重表"的差别。
+    if "arms" in flags:
+        upper = skel.mask(UPPER_ARMS, 2)
+        mask_desc = "8 骨（只手臂） feather=2"
+    elif "nohead" in flags:
+        upper = skel.mask(UPPER_NOHEAD, 2)
+        mask_desc = "11 骨（去 Neck/Head） feather=2"
+    elif "wtab" in flags:
+        # 腰满、胸六成、上胸四成、头颈不吃——空间分布一次写清
+        upper = pygame_ozz.Mask(
+            skel, root="mixamorig:Spine", default=1.0,
+            weights={"mixamorig:Spine1": 0.6, "mixamorig:Spine2": 0.4,
+                     "mixamorig:Neck": 0.0, "mixamorig:Head": 0.0})
+        mask_desc = "A 表 1/.6/.4/0/0"
+    elif "wtab2" in flags:
+        # 整条脊柱平均降到四成
+        upper = pygame_ozz.Mask(
+            skel, root="mixamorig:Spine", default=0.4,
+            weights={"mixamorig:Neck": 0.0, "mixamorig:Head": 0.0})
+        mask_desc = "B 表 躯干全 .4 / 头颈 0"
+    else:
+        upper = skel.mask(UPPER, 2)
+        mask_desc = "13 骨 feather=2"
     s_walk, s_run, s_gun = c_walk.sampler(), c_run.sampler(), c_gun.sampler()
     dur_walk, dur_run = c_walk.duration(), c_run.duration()
     nbones = skel.num_joints()
@@ -396,6 +428,9 @@ async def main():
     HEAD = skel.joint_index("mixamorig:Head")
 
     panel = Panel()
+    panel.mask_desc = mask_desc
+    # 权重表自己就把头颈压到 0 了，不需要再打世界对齐补丁
+    panel.patched = "nopatch" not in flags and "wtab" not in flags and "wtab2" not in flags
     panel.walk, panel.run, panel.aim = walk0, run0, aim0
     panel.show_bones = "bones" in flags
     clock = 0.0
@@ -460,6 +495,7 @@ async def main():
         pose = base
         if panel.aim > 0.0:
             pose = pygame_ozz.blend(base, p_gun, panel.aim, rest, upper)
+        if panel.aim > 0.0 and panel.patched:
             # 头颈朝向取底层（走跑）的世界旋转——rifle_idle 是站立瞄准，头是
             # 前倾/侧转的；mask 带 Neck/Head 时会被 aim 权重拽过去。只换局部
             # 旋转不够（Spine2 还被持枪拧着，残差 ~26°），所以按世界旋转对齐：
