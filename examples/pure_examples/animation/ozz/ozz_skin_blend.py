@@ -8,11 +8,16 @@
 #   aim  上层（mask 上半身）  上半身在"走路/跑步的上半身 ↔ 持枪"之间插值，
 #                         下半身一位不动
 #
-# 上下身怎么切，全在那张 mask 权重表里：腰 1、胸 .6、上胸 .4、头颈 0。
-# 头颈权重为 0 意味着它们一点 aim 都不吃，姿态原样留在走跑上——不需要
-# 在混合之后再去世界空间把脖子掰回来（那个补丁被这张表顶掉了）。
-# 躯干之所以不设成 1：Spine/Spine1/Spine2 全吃满时，脊链累积的持枪扭转
-# 会把头带着偏 21°；按 1/.6/.4 递减后降到 7.4°，同时手臂几乎不动（差 1cm）。
+# 上下身怎么切，全在那张 mask 权重表里：腰 1、胸 .6、上胸 .4、颈 .4、头 .5。
+#
+# 躯干不设成 1：Spine/Spine1/Spine2 全吃满时，脊链累积的持枪扭转会把头带着
+# 偏 21°；按 1/.6/.4 递减后降到 7.4°，同时手臂几乎不动（差 1cm）。
+#
+# 头颈必须吃一点 aim，否则跑起来头会左右摇。原因是这份跑步动画的头部稳
+# 定，靠的是颈部对**跑躯干**的反向补偿；一旦躯干被换成枪的躯干，补偿就
+# 错位，头开始跟着混合后的躯干摆——一圈 18.6°，比纯跑步的 7.3° 还大。
+# 给颈 .4 / 头 .5 之后头部一半站在枪的稳定姿态上，摆幅压到 3.1°，且 aim
+# 从 0.35 到 1.0 全段都在 5° 以内（探针 probe_head_aim.py 的扫描）。
 #
 # 底层和顶层都用 blend，不用 fold。blend(base, pose, w) 的 base 是满权重，
 # 给出 (1-w)·base + w·pose，不掺 rest；带 mask 时又自然是覆盖语义。
@@ -300,8 +305,8 @@ async def main():
         upper = pygame_ozz.Mask(
             skel, root="mixamorig:Spine", default=1.0,
             weights={"mixamorig:Spine1": 0.6, "mixamorig:Spine2": 0.4,
-                     "mixamorig:Neck": 0.0, "mixamorig:Head": 0.0})
-        mask_desc = "腰 1 / 胸 .6 / 上胸 .4 / 头颈 0"
+                     "mixamorig:Neck": 0.4, "mixamorig:Head": 0.5})
+        mask_desc = "腰 1 / 胸 .6 / 上胸 .4 / 颈 .4 头 .5"
     s_walk, s_run, s_gun = c_walk.sampler(), c_run.sampler(), c_gun.sampler()
     dur_walk, dur_run = c_walk.duration(), c_run.duration()
     nbones = skel.num_joints()
@@ -394,6 +399,7 @@ async def main():
         # ---- 采样 ----
         ww, wr = panel.weights()
         if nosync:
+            print("nosync")
             if not still and not panel.paused:
                 clock += dt
             if at is not None:
