@@ -405,20 +405,34 @@ out = pygame_ozz.fold([
 
 ## 9. 不在本版 / 待定
 
-- **轨道触发（TrackTriggeringJob）**：上游有 `track_triggering_job`（浮点轨道跨阈值触发，带 `Edge { ratio, rising }` / `threshold` / `max_cycles`），本版不封装。它适合"按曲线值触发"，不适合"第 30 帧播脚步声"那种帧事件——后者自己存一张 `(秒, 名字)` 表查区间更直接。等真出现必须按曲线值触发的需求再接。
-- **IK（two-bone / aim）**：上游有 `ik_two_bone_job` / `ik_aim_job`，封装约 100 行。**暂不做**，等有实际姿态修正需求再说。与 rapier 的分工见下条。
-- **IK 与 rapier 的分工**：两者不重复，是上下游关系，不在一个层面上。
-  - **rapier 管"世界在哪"**：raycast / shape cast 查地面高度、查手的落点，以及 ragdoll 那种带碰撞和惯性的约束求解。
-  - **ozz 管"骨骼怎么弯"**：拿到目标点后解析求解，改的是 `Pose` 的局部旋转，不碰碰撞、不吃重力、不含惯性，一次算完。
-  - 典型串联：采样 → 混合 → rapier raycast 得到脚该踩的高度 → ozz two-bone 修正 → 蒙皮。
-  - 纯动画驱动的角色（本项目现状）用不到 rapier 的 IK；ragdoll 角色用不到 ozz 的 IK。两者可以同时存在，互不干扰。
+### 9.1 开发计划（按需补全）
+
+这三项都不是缺陷，是"能力有缺口但当前跑得通"。**动画主链已经完整，不补这些也能做游戏**；按实际需求出现的先后补，不预设时间表。
+
+| 项 | 现状 | 补的时候做什么 | 触发条件 |
+|---|---|---|---|
+| 轨道触发 | 上游有 `TrackTriggeringJob`，未封装 | 包一层，或项目侧存 `(秒, 名字)` 表查区间 | 需要按曲线值触发（呼吸值、蓄力进度） |
+| 压缩 | 能读 f16 量化资产，不能自己生成 | 接 ozz C++ 工具集做离线压缩 | 动画上百条，或要压安装包 |
+| IK | 上游有 two-bone / aim，未封装 | 包 `ik_two_bone_job`（约 100 行）+ rapier raycast 提供目标点 | 斜坡台阶上脚穿模、手要精确搭到某点 |
+
+**轨道触发**：`TrackTriggeringJob` 是"浮点轨道跨阈值触发"，带 `Edge { ratio, rising }` / `threshold` / `max_cycles`。适合"按曲线值触发"，不适合"第 30 帧播脚步声"那种帧事件——后者自己存一张 `(秒, 名字)` 表查区间更直接。
+
+**压缩**：上游 `Animation::from_archive` 能读 f16 量化资产（`Float3Key` / `QuaternionKey` 有 half 变体 + `simd_decompress`）；生成要 ozz 的 C++ 工具集——ozz-animation-rs 按上游定位只实现 runtime。当前 20 条动画合计 3.6 MB，先不做。
+
+**IK 与 rapier 的分工**（真要补 IK 时先看这段，别重复造）：两者不重复，是上下游关系，不在一个层面上。
+
+- **rapier 管"世界在哪"**：raycast / shape cast 查地面高度、查手的落点，以及 ragdoll 那种带碰撞和惯性的约束求解。
+- **ozz 管"骨骼怎么弯"**：拿到目标点后解析求解，改的是 `Pose` 的局部旋转，不碰碰撞、不吃重力、不含惯性，一次算完。
+- 典型串联：采样 → 混合 → rapier raycast 得到脚该踩的高度 → ozz two-bone 修正 → 蒙皮。
+- 纯动画驱动的角色（本项目现状）用不到 rapier 的 IK；ragdoll 角色用不到 ozz 的 IK。两者可以同时存在，互不干扰。
+
+### 9.2 不做
 - **相位同步（time warping）**：`Sampler` 已支持一帧两采，warp 的比例计算留给下一版（先保证 `blend`/`fold` 主链正确）。
 - **Retargeting**：`Mask` 按语义骨而非原始骨名生成，为跨骨架复用留口。同源资产（本项目三份 mixamo 53 骨）不需要。
 - **Mirroring**：采样层或资产层做。
 - **Ragdoll 混合**：物理姿态作为特殊 `Layer` 输入。
 - **动画事件**：不做。要事件就自己存 `(秒, 名字)` 列表查区间，或者直接接上游 `TrackTriggeringJob`。
 - **多输入混合空间**：不加类型。`fold` 本来就是 N 层，混合空间只是"权重怎么算"——按速度/方向算出 4 个权重再塞进 `fold` 即可，权重公式属于项目侧。
-- **动画压缩**：只加载不生成。上游 `Animation::from_archive` 能读 f16 量化资产（`Float3Key` / `QuaternionKey` 有 half 变体 + `simd_decompress`）；**生成要 ozz 的 C++ 工具集**——ozz-animation-rs 按上游定位只实现 runtime。当前 20 条动画合计 3.6 MB，不值得为它引一套 C++ 工具链。
 - **每骨 Blend Profile**：与 `Mask.feather` 对称的静态逐骨系数，可按需加。
 
 ## 10. 迁移影响
