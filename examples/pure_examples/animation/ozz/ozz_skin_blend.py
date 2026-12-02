@@ -8,16 +8,18 @@
 #   aim  上层（mask 上半身）  上半身在"走路/跑步的上半身 ↔ 持枪"之间插值，
 #                         下半身一位不动
 #
-# 底层和顶层都用 blend，不用 fold。fold 的权重公式是 p_i = e_i·Π(1-e_k)
-# （层叠覆盖、后层优先），第一层会被后层稀释，缺额补给 rest；rest 是绑定
-# 姿态、手臂水平外展，所以 [walk 0.5, run 0.5] 实测变成
-# walk 0.5 + run 0.25 + rest 0.25 —— 那 25% 的 T-pose 手臂就是
-# "0.5/0.5 时手臂向外伸直"的真凶。blend(base, pose, w) 的 base 是满权重，
-# 恰好给出 (1-w)·base + w·pose，不掺 rest；带 mask 时又自然是覆盖语义。
+# 上下身怎么切，全在那张 mask 权重表里：腰 1、胸 .6、上胸 .4、头颈 0。
+# 头颈权重为 0 意味着它们一点 aim 都不吃，姿态原样留在走跑上——不需要
+# 在混合之后再去世界空间把脖子掰回来（那个补丁被这张表顶掉了）。
+# 躯干之所以不设成 1：Spine/Spine1/Spine2 全吃满时，脊链累积的持枪扭转
+# 会把头带着偏 21°；按 1/.6/.4 递减后降到 7.4°，同时手臂几乎不动（差 1cm）。
+#
+# 底层和顶层都用 blend，不用 fold。blend(base, pose, w) 的 base 是满权重，
+# 给出 (1-w)·base + w·pose，不掺 rest；带 mask 时又自然是覆盖语义。
 #
 # 蒙皮这条链有三段，各占一段注释：
-#   1. 逆绑定：这份 mixamo glb 的 skins() 是空的（skin 的 joint 表比展平骨架
-#      多出 11 个骨），所以不等引擎补，直接拿每根骨的静止世界矩阵求逆——
+#   1. 逆绑定：mesh()["inverse_bind"] 一次给全 53 骨 × 16 float，不必管
+#      skins() 是否为空（这份 glb 的 skin joint 表比展平骨架多 11 个骨）。
 #      绑定姿态下 骨世界 × 逆绑定 = I，顶点原地不动。
 #   2. 顶点：mesh(layout=...) 一次拿到按 layout 排好的 vertex_bytes/index_bytes，
 #      顶点里带 joints/weights（mixamo 是 4 骨影响）。
@@ -178,60 +180,6 @@ UPPER_ARMS = [n for n in UPPER if "Shoulder" in n or "Arm" in n or "Hand" in n]
 UPPER_NOHEAD = [n for n in UPPER if n not in ("mixamorig:Neck", "mixamorig:Head")]
 
 
-def inv4(m):
-    """4x4 列主矩阵求逆（高斯-约当，够小，启动时跑 53 次）"""
-    a = [[m[c * 4 + r] for c in range(4)]
-         + [1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
-    for i in range(4):
-        p = max(range(i, 4), key=lambda r: abs(a[r][i]))
-        a[i], a[p] = a[p], a[i]
-        piv = a[i][i]
-        a[i] = [x / piv for x in a[i]]
-        for r in range(4):
-            if r != i and a[r][i] != 0.0:
-                k = a[r][i]
-                a[r] = [x - k * y for x, y in zip(a[r], a[i])]
-    return [a[r][4 + c] for c in range(4) for r in range(4)]
-
-
-def quat_of(m16):
-    """4x4 列主矩阵 → 旋转四元数 (x, y, z, w)；列先归一（骨世界带缩放）"""
-    cols = []
-    for c in range(3):
-        v = m16[c * 4:c * 4 + 3]
-        n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) ** 0.5 or 1.0
-        cols.append([x / n for x in v])
-    m00, m10, m20 = cols[0]
-    m01, m11, m21 = cols[1]
-    m02, m12, m22 = cols[2]
-    tr = m00 + m11 + m22
-    if tr > 0.0:
-        s = (tr + 1.0) ** 0.5 * 2.0
-        return ((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s)
-    if m00 > m11 and m00 > m22:
-        s = (1.0 + m00 - m11 - m22) ** 0.5 * 2.0
-        return (0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s)
-    if m11 > m22:
-        s = (1.0 + m11 - m00 - m22) ** 0.5 * 2.0
-        return ((m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s)
-    s = (1.0 + m22 - m00 - m11) ** 0.5 * 2.0
-    return ((m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s)
-
-
-def qmul(a, b):
-    """四元数乘（xyzw）：a * b（先 b 后 a 的旋转复合）"""
-    ax, ay, az, aw = a
-    bx, by, bz, bw = b
-    return (aw * bx + ax * bw + ay * bz - az * by,
-            aw * by - ax * bz + ay * bw + az * bx,
-            aw * bz + ax * by - ay * bx + az * bw,
-            aw * bw - ax * bx - ay * by - az * bz)
-
-
-def qconj(q):
-    return (-q[0], -q[1], -q[2], q[3])
-
-
 def bone_lines(skel, pose):
     """骨段线（世界坐标，每骨一段两点）：扁平 [x,y,z × N]，lines 拓扑直用。
 
@@ -255,8 +203,7 @@ class Panel(egui.UiBase):
         self.aim = 0.35
         self.show_bones = False
         self.paused = False
-        self.mask_desc = "13 骨 feather=2"
-        self.patched = True
+        self.mask_desc = "腰 1 / 胸 .6 / 上胸 .4 / 头颈 0"
 
     def weights(self):
         s = self.walk + self.run
@@ -277,8 +224,6 @@ class Panel(egui.UiBase):
         base = 1.0 if (ww + wr) > 1e-4 else 0.0
         ui.label(f"底权重 walk={ww:.2f} run={wr:.2f} 合计={base:.1f}")
         ui.label(f"上层 aim={self.aim:.2f} · mask {self.mask_desc}")
-        ui.label("头颈朝向取底层（走跑），躯干取持枪" if self.patched
-                 else "头颈不补丁：Neck/Head 直接吃 aim 权重")
         if base < 1.0:
             ui.colored("底权重 0：缺额由 rest 补——半蹲 T 姿", 240, 180, 120)
         self.show_bones = ui.checkbox("骨骼线", self.show_bones)
@@ -334,38 +279,36 @@ async def main():
     screen.set_camera(cam)
 
     walk_doc, me, skel, rest, c_walk, c_run, c_gun = open_assets()
-    # mask 四种口径，用来对比"名单+feather"和"逐骨权重表"的差别。
-    if "arms" in flags:
+    # 默认口径：一张权重表说清"腰满、胸六成、上胸四成、头颈不吃"。
+    # 头颈权重为 0，混合时它们留在底层（走跑）的姿态，不用再在世界空间对齐。
+    if "mask13" in flags:
+        upper = skel.mask(UPPER, 2)
+        mask_desc = "13 骨 feather=2（头颈也吃 aim）"
+    elif "arms" in flags:
         upper = skel.mask(UPPER_ARMS, 2)
-        mask_desc = "8 骨（只手臂） feather=2"
+        mask_desc = "8 骨（只手臂）"
     elif "nohead" in flags:
         upper = skel.mask(UPPER_NOHEAD, 2)
-        mask_desc = "11 骨（去 Neck/Head） feather=2"
-    elif "wtab" in flags:
-        # 腰满、胸六成、上胸四成、头颈不吃——空间分布一次写清
+        mask_desc = "11 骨（去 Neck/Head）"
+    elif "wtab2" in flags:
+        # 整条脊柱平均降到四成，对照"越往上越少"的差别
+        upper = pygame_ozz.Mask(
+            skel, root="mixamorig:Spine", default=0.4,
+            weights={"mixamorig:Neck": 0.0, "mixamorig:Head": 0.0})
+        mask_desc = "躯干全 .4 / 头颈 0"
+    else:
         upper = pygame_ozz.Mask(
             skel, root="mixamorig:Spine", default=1.0,
             weights={"mixamorig:Spine1": 0.6, "mixamorig:Spine2": 0.4,
                      "mixamorig:Neck": 0.0, "mixamorig:Head": 0.0})
-        mask_desc = "A 表 1/.6/.4/0/0"
-    elif "wtab2" in flags:
-        # 整条脊柱平均降到四成
-        upper = pygame_ozz.Mask(
-            skel, root="mixamorig:Spine", default=0.4,
-            weights={"mixamorig:Neck": 0.0, "mixamorig:Head": 0.0})
-        mask_desc = "B 表 躯干全 .4 / 头颈 0"
-    else:
-        upper = skel.mask(UPPER, 2)
-        mask_desc = "13 骨 feather=2"
+        mask_desc = "腰 1 / 胸 .6 / 上胸 .4 / 头颈 0"
     s_walk, s_run, s_gun = c_walk.sampler(), c_run.sampler(), c_gun.sampler()
     dur_walk, dur_run = c_walk.duration(), c_run.duration()
     nbones = skel.num_joints()
     mats = walk_doc.materials()
 
-    # ---- 逆绑定：skins() 为空（joint 表 64 > 骨架 53），直接对静止世界矩阵求逆
-    ibm = []
-    for b in me["bones"]:
-        ibm += inv4(b["world"])
+    # ---- 逆绑定：mesh() 直接给全骨逆绑定（skins() 为空时也不用手算）
+    ibm = list(me["inverse_bind"])
 
     # ---- 渲染资源 ----
     ac = pygame.render.access()
@@ -422,15 +365,8 @@ async def main():
     ac.write_buffer(model_buf, model_mat.to_cols_array())
     pygame.render.write_camera_mvp(cam_buf, cam.mvp())
 
-    # 头颈骨号：混合完把这两根的世界旋转还原成底层（走跑）的
-    SPINE2 = skel.joint_index("mixamorig:Spine2")
-    NECK = skel.joint_index("mixamorig:Neck")
-    HEAD = skel.joint_index("mixamorig:Head")
-
     panel = Panel()
     panel.mask_desc = mask_desc
-    # 权重表自己就把头颈压到 0 了，不需要再打世界对齐补丁
-    panel.patched = "nopatch" not in flags and "wtab" not in flags and "wtab2" not in flags
     panel.walk, panel.run, panel.aim = walk0, run0, aim0
     panel.show_bones = "bones" in flags
     clock = 0.0
@@ -495,23 +431,6 @@ async def main():
         pose = base
         if panel.aim > 0.0:
             pose = pygame_ozz.blend(base, p_gun, panel.aim, rest, upper)
-        if panel.aim > 0.0 and panel.patched:
-            # 头颈朝向取底层（走跑）的世界旋转——rifle_idle 是站立瞄准，头是
-            # 前倾/侧转的；mask 带 Neck/Head 时会被 aim 权重拽过去。只换局部
-            # 旋转不够（Spine2 还被持枪拧着，残差 ~26°），所以按世界旋转对齐：
-            # Neck 局部 = inv(Spine2 世界) × 底层 Neck 世界，Head 同理接在
-            # 新的 Neck 世界（= 底层 Neck 世界）上。
-            mb = skel.model_matrices(base).tolist()
-            mu = skel.model_matrices(pose).tolist()
-            q_spine2 = quat_of(mu[SPINE2 * 16:SPINE2 * 16 + 16])
-            q_neck = quat_of(mb[NECK * 16:NECK * 16 + 16])
-            q_head = quat_of(mb[HEAD * 16:HEAD * 16 + 16])
-            tn = pose.joint(NECK)
-            pose.set_joint(NECK, list(tn[0:3])
-                           + list(qmul(qconj(q_spine2), q_neck)) + list(tn[7:10]))
-            th = pose.joint(HEAD)
-            pose.set_joint(HEAD, list(th[0:3])
-                           + list(qmul(qconj(q_neck), q_head)) + list(th[7:10]))
 
         ac.write_buffer(bones_buf, skel.model_matrices_padded(pose, MAX_BONES))
 
