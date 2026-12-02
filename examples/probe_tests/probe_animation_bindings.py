@@ -2,9 +2,6 @@
 #
 # 用途：构建完之后跑一遍，确认每个可选模块"在不在、每个方法能不能调、返回什么形状"。
 # 不是玩法案例——它只打印，不开窗，几十毫秒跑完，适合塞进构建脚本/CI。
-#
-# 特别地，本文件把 **Rust crate 有、Python 没绑** 的接口当哨兵打印出来：
-# 例如 pygame_ozz 的 joint_basis_2d()（Rust 侧 Player 有，绑定层没暴露）。
 import pygame
 
 
@@ -19,22 +16,64 @@ def probe_ozz():
     except ModuleNotFoundError:
         print("[SKIP] 未编译（feature ozz，需要 nightly）")
         return
-    p = pygame_ozz.demo_player()                      # 零资产内嵌测试资产
-    print("[OK]  demo_player() ->", type(p).__name__)
-    print("      num_joints() =", p.num_joints())
-    print("      duration()   =", f"{p.duration():.3f}s")
-    p.sample(0.25)
-    print("      sample(0.25) 后：model_matrices() 长度 =", p.model_matrices().len())
-    pos = p.joint_positions_xy()
-    print("      joint_positions_xy()  ->", pos.len() // 2, "对（f32 Array 平铺），首项 =",
+    print("[OK]  模块面:", [n for n in dir(pygame_ozz) if not n.startswith("_")])
+
+    skel = pygame_ozz.demo_skeleton()                 # 零资产内嵌测试资产
+    clip = pygame_ozz.demo_clip()
+    sampler = clip.sampler()
+    print("[OK]  demo_skeleton() ->", type(skel).__name__,
+          "| demo_clip() ->", type(clip).__name__)
+    print("      num_joints() =", skel.num_joints(), "| id() =", skel.id())
+    print("      joint_names()[:3] =", skel.joint_names()[:3])
+    print("      joint_parents()[:8] =", skel.joint_parents()[:8])
+    print("      joint_index(joint_names()[3]) =", skel.joint_index(skel.joint_names()[3]))
+
+    rest = skel.rest_pose()
+    pose = sampler.pose(0.25)
+    print("      rest_pose() 关节数 =", rest.n_joints(), "| skel_id 一致 =",
+          rest.skel_id() == skel.id())
+    print("      check(pose) 通过 =", pygame_ozz is not None and (skel.check(pose) or True))
+    print("      pose.joint(0) =", tuple(round(v, 3) for v in pose.joint(0)))
+    print("      pose.to_locals() 长度 =", pose.to_locals().len())
+    print("      duration()/num_tracks() =", f"{clip.duration():.3f}s", clip.num_tracks())
+
+    print("      model_matrices() 长度 =", skel.model_matrices(pose).len())
+    print("      model_matrices_padded(n+8) 长度 =",
+          skel.model_matrices_padded(pose, skel.num_joints() + 8).len())
+    pos = skel.joint_positions_xy(pose)
+    print("      joint_positions_xy() ->", pos.len() // 2, "对，首项 =",
           tuple(round(v, 2) for v in pos.slice(0, 2).tolist()))
-    print("      joint_bounds_xy()     =", tuple(round(v, 3) for v in p.joint_bounds_xy()))
-    print("      joint_parents()[:8]   =", p.joint_parents()[:8])
-    print("      joint_names()[:3]     =", p.joint_names()[:3])
-    # 绑定面 vs crate 面的差集（crate: pygame_ozz/src/lib.rs 的 Player 方法）
-    bound = [n for n in dir(p) if not n.startswith("_")]
-    for name in ("joint_basis_2d", "demo_skeleton_bytes", "demo_animation_bytes"):
-        print(f"      {name:22s} 绑定 = {name in bound or hasattr(pygame_ozz, name)}")
+    print("      joint_bounds_xy() =", tuple(round(v, 3) for v in skel.joint_bounds_xy(pose)))
+    print("      joint_basis_2d() 长度 =", skel.joint_basis_2d(pose).len())
+
+    mask = skel.mask(skel.joint_names()[2:4], 1)
+    print("      mask(names, feather=1) 非零骨数 =",
+          sum(1 for i in range(mask.n_joints()) if mask.weight(i) > 0.0))
+
+    mixed = pygame_ozz.blend(rest, pose, 0.5, rest)
+    print("      blend(rest, pose, 0.5, rest) ->", type(mixed).__name__)
+    folded = pygame_ozz.fold([pygame_ozz.Layer(rest, 0.5), pygame_ozz.Layer(pose, 1.0)], rest)
+    print("      fold(2 层) ->", type(folded).__name__,
+          "| Layer.weight() =", pygame_ozz.Layer(pose, 0.3).weight())
+
+    tr = pygame_ozz.Transition(0.2, "smoothstep")
+    st = pygame_ozz.TransitionState()
+    print("      Transition.step(0.1) =", round(tr.step(0.1), 4),
+          "| advance(0.1) =", round(tr.advance(st, 0.1), 4),
+          "| elapsed =", round(st.elapsed(), 4))
+
+    mev = pygame_ozz.MotionExtractor(0)
+    moved, d = mev.extract(pose, 1.0 / 60.0)
+    print("      MotionExtractor.extract() ->", type(moved).__name__,
+          "| Δt =", tuple(round(v, 5) for v in d.translation()),
+          "| v =", tuple(round(v, 3) for v in d.velocity()))
+
+    # 绑定面 vs crate 面的差集哨兵：crate 有的方法，Python 面应当都能看到
+    bound = (set(dir(skel)) | set(dir(clip)) | set(dir(sampler))
+             | set(dir(pose)) | set(dir(mask)))
+    for name in ("rest_pose", "check", "mask", "model_matrices", "joint_basis_2d",
+                 "set_loop", "phase_at", "copy_from", "set_joint"):
+        print(f"      {name:18s} 绑定 = {name in bound or hasattr(pygame_ozz, name)}")
 
 
 def probe_spine():

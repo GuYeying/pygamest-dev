@@ -92,7 +92,7 @@ def truth_worlds(fine, tau, nb, bones):
     return worlds_from(loc, nb, bones)
 
 
-# ---------------------------------------------------------------- 建 player
+# ---------------------------------------------------------------- 建骨架 / 采样器
 def make_player(m, baked):
     bones = m.mesh()["bones"]
     nb = baked["bones"]
@@ -103,7 +103,10 @@ def make_player(m, baked):
     bt, bl = baked["times"].tolist(), baked["locals"].tolist()
     for i, t in enumerate(bt):
         ab.add_frame(t, bl[i * nb * 10:(i + 1) * nb * 10])
-    return pygame_ozz.player_from_bytes(sb.to_bytes(), ab.to_bytes()), bones
+    skel = pygame_ozz.Skeleton.from_bytes(sb.to_bytes())
+    # loop=False：这里要比对 ratio=1.0 这一端，不能被取模绕回 0
+    clip = pygame_ozz.Clip.from_bytes(ab.to_bytes(), skel, False)
+    return skel, clip.sampler(), bones
 
 
 def count_flips(baked):
@@ -133,13 +136,13 @@ for name, path in MODELS:
     print(f"  关键帧：骨={nb} 帧={coarse['frames']} 时长={dur:.4f}s "
           f"反号键={flips} 最小 dot={worst:.4f}")
 
-    player, bones = make_player(m, coarse)
+    skel, sampler, bones = make_player(m, coarse)
     worst_pos = worst_rot = 0.0
     at_pos = at_rot = 0.0
     for n in range(0, 21):
         r = n / 20.0
-        player.sample(r)
-        bm = player.model_matrices().tolist()   # 要按骨切片，取一次 list
+        pose = sampler.pose(r)
+        bm = skel.model_matrices(pose).tolist()   # 要按骨切片，取一次 list
         truth = truth_worlds(fine, r * dur, nb, bones)
         for b in range(nb):
             got = bm[b * 16:(b + 1) * 16]

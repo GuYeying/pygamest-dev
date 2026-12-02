@@ -223,14 +223,15 @@ async def main():
         bones = me["bones"]
         skins = m.skins()
 
-        sb, skel, anim, baked = build_ozz(m, me)
-        player = pygame_ozz.player_from_bytes(skel, anim)
-        player.sample(0.0)
-        m0 = player.model_matrices().tolist()   # 自检要按下标比
+        sb, skel_b, anim_b, baked = build_ozz(m, me)
+        skel = pygame_ozz.Skeleton.from_bytes(skel_b)
+        clip = pygame_ozz.Clip.from_bytes(anim_b, skel, True)
+        sampler = clip.sampler()
+        m0 = skel.model_matrices(sampler.pose(0.0)).tolist()   # 自检要按下标比
 
         print(f"   format={m.format()} 三角={m.triangles()} 骨={sb.count()} "
               f"蒙皮={len(skins)} 动画帧={baked['frames']} "
-              f"时长={player.duration():.2f}s 资产={len(skel)}B+{len(anim)}B")
+              f"时长={clip.duration():.2f}s 资产={len(skel_b)}B+{len(anim_b)}B")
 
         # 数值自检：ozz 采样出的骨世界矩阵 vs 用 bake 首帧局部 TRS 手乘一遍
         L = baked["locals"].tolist()   # bake() 给 Array，这里要按下标取
@@ -320,8 +321,8 @@ async def main():
                            "mat": mat, "buf": mat_buf, "has_tex": has_tex})
 
         scenes.append({"name": name, "model": m, "groups": groups,
-                       "player": player, "bones": len(bones),
-                       "ibm": ibm_flat, "duration": player.duration(),
+                       "skel": skel, "sampler": sampler, "bones": len(bones),
+                       "ibm": ibm_flat, "duration": clip.duration(),
                        "frames": baked["frames"], "textures": len(imgs),
                        "model_mat": model_mat})
 
@@ -356,8 +357,8 @@ async def main():
         ratio = min(t / max(sc["duration"], 1e-3), 1.0)
 
         # ozz 采样 → 骨世界矩阵；不足 MAX_BONES 的补单位矩阵
-        sc["player"].sample(ratio)
-        bm = sc["player"].model_matrices().tolist()   # 要拼单位阵，得是 list
+        pose = sc["sampler"].pose(ratio)
+        bm = sc["skel"].model_matrices(pose).tolist()   # 要拼单位阵，得是 list
         bone_flat = bm + [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
                           0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] * (
             MAX_BONES - len(bm) // 16)

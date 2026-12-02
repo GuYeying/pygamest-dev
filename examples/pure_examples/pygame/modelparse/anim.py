@@ -2,7 +2,7 @@
 #
 # 三件事，各占一段：
 #   1. 载入：mesh() 一次给元数据 + 顶点/索引字节；bounds 用来摆到镜头里
-#   2. 动画：bones → ozz 骨架；bake() 采样 → ozz 动画；开一个 player
+#   2. 动画：bones → ozz 骨架；bake() 采样 → ozz 动画；开一个 sampler
 #   3. 每帧：sample(进度) → 上传骨世界矩阵 → 画
 #
 # 蒙皮在顶点着色器里做：p' = Σ w·(骨世界 × 逆绑定)·p。
@@ -134,7 +134,7 @@ EYE16 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
 
 
 def open_model(path):
-    """读模型 + 造骨架/动画 + 开 player。
+    """读模型 + 造骨架/动画 + 开 sampler。
 
     mesh(layout=...) 一次展平，同时拿到元数据（bones/groups/
     bounds）和两组现成字节：vertex_bytes 按 layout 排好、index_bytes 是基址
@@ -150,8 +150,9 @@ def open_model(path):
     ab = pygame_ozz.AnimationBuilder(m.animations()[0]["name"])
     ab.add_baked(baked)                    # 整批加帧
 
-    player = pygame_ozz.player_from_bytes(sb.to_bytes(), ab.to_bytes())
-    return m, me, player
+    skel = pygame_ozz.Skeleton.from_bytes(sb.to_bytes())
+    clip = pygame_ozz.Clip.from_bytes(ab.to_bytes(), skel, True)
+    return m, me, skel, clip.sampler()
 
 
 async def main():
@@ -173,7 +174,7 @@ async def main():
     ibm_buf = ac.buffer(MAX_BONES * 64, label="ibm")
     dummy_tex = pygame.image.placeholder_surface(4)
 
-    m, me, player = open_model(MODEL)
+    m, me, skel, sampler = open_model(MODEL)
     mats = m.materials()
     textures = [pygame.image.load_from_bytes(i["data"]) for i in m.images()]
     skins = m.skins()
@@ -220,7 +221,7 @@ async def main():
     ac.write_buffer(ibm_buf, ibm)
     ac.write_buffer(model_buf, model_mat.to_cols_array())
 
-    duration = max(player.duration(), 1e-3)
+    duration = max(sampler.duration(), 1e-3)
     t = progress * duration
     paused = still
 
@@ -241,9 +242,9 @@ async def main():
             t = (t + 1.0 / 60.0) % duration
         ratio = t / duration
 
-        # ozz 采样出骨世界矩阵，padded 补齐到着色器数组长度（空槽是单位阵）
-        player.sample(ratio)
-        ac.write_buffer(bones_buf, player.model_matrices_padded(MAX_BONES))
+        # ozz 采样出骨矩阵，padded 补齐到着色器数组长度（空槽是单位阵）
+        pose = sampler.pose(ratio)
+        ac.write_buffer(bones_buf, skel.model_matrices_padded(pose, MAX_BONES))
         pygame.render.write_camera_mvp(cam_buf, cam.mvp())
 
         with screen.render() as rt:
