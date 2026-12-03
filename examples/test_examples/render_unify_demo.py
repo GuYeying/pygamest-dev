@@ -3,7 +3,8 @@
 # 验收点（对应 starfish/docs/渲染统一draw面设计.md）：
 #   ① 像素正交缺省：中心原点 2D 图元（不传 camera——(0,0) 屏幕中心）
 #   ② 显式正交相机：per-call camera= 传同一画布正交
-#   ③ 会话级透视相机：3D 空间放置（图片 quad 绕 y 旋转 + 文字牌 id）
+#   ③ 显式透视相机：per-call camera= 世界空间放置（图片 quad 绕 y 轴
+#      旋转 + 文字牌 id）
 #   ④ 同画布多相机：①②③ 同一 render 会话共存（段级相机切换）
 # 退出：ESC / 关窗
 import pygame
@@ -68,7 +69,7 @@ async def main():
 
         # HUD（叠加在 3D 内容之上——Auto 兜底段）
         with screen.render() as f:
-            pygame.gfxdraw.draw_surface(f, title, transform=pygame.math.mat4_translation(0, -270))
+            pygame.gfxdraw.draw_surface(f, title, transform=pygame.math.mat4_translation(0, -270, 0))
 
         pygame.display.flip()
         await pygame.tasks.yield_now()
