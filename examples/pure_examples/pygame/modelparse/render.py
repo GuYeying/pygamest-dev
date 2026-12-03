@@ -145,7 +145,7 @@ async def main():
 
     cam = pygame.render.game_camera_perspective(50.0, W, H, W, H, 0.1, 200.0)
     cam = cam.with_view(M.mat4_translation(0.0, -0.35, -5.2))
-    screen.set_camera(cam)
+    # 相机只喂 raw 管线（write_camera_mvp）——无会话级相机
 
     ac = pygame.render.access()
     shader = ac.shader(WGSL, label="model_shader")
@@ -271,10 +271,7 @@ async def main():
                     p.draw_mesh(g["mesh"])
                 p.pop_debug_group()
 
-            # 会话级 set_camera 会让 2D 层也走 3D 投影——HUD 前必须摘相机，
-            # 否则文字被投到场景外（第一版「什么都不显示」就是这个坑）
-            pygame.gfxdraw.clear_camera(rt)
-
+            # HUD：不传 camera → 缺省像素正交（3D 只在 raw 管线里）
             lines = [
                 f"modelparse 通用渲染 —— {sc['name']}",
                 f"format={sc['model'].format()}  材质组={len(sc['groups'])}  "

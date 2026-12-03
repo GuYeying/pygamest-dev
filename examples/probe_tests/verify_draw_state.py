@@ -34,7 +34,7 @@ async def main():
 
     # GPU 槽必须先建立（离屏 Surface 的渲染会话同样依赖）
     screen = pygame.display.set_mode((800, 600))
-    screen.set_camera(pygame.render.game_camera_ortho(800, 600, 800, 600))
+    # camera: default pixel-ortho (per-call camera= omitted)
 
     # ── 参数校验面 ──
     buf = pygame.gfxdraw.gen_rect(100, 80)
@@ -60,18 +60,16 @@ async def main():
     try:
         with screen.render_depth() as t:
             t.fill((0, 0, 0))
-            pygame.gfxdraw.set_camera(t, cam)
             pygame.gfxdraw.draw_batch(
-                t, sphere, color=(200, 200, 200))
+                t, sphere, color=(200, 200, 200), camera=cam)
             pygame.gfxdraw.draw_batch(
                 t, pygame.gfxdraw.gen_cube(1.5),
                 transform=M.mat4_translation(2.2, 0.0, 0.0),
-                color=(200, 120, 60))
-            pygame.gfxdraw.clear_camera(t)
+                color=(200, 120, 60), camera=cam)
         st("3D gen_* 烤入 cull 无异常", True)
     except Exception as e:  # noqa: BLE001
         st("3D gen_* 烤入 cull 无异常", False, repr(e))
-    screen.set_camera(pygame.render.game_camera_ortho(800, 600, 800, 600))
+    # camera: default pixel-ortho (per-call camera= omitted)
 
     # ── ① / ② 主屏像素真值 ──
     green = pygame.Surface((120, 120))

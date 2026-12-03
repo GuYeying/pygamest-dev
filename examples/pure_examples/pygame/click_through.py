@@ -21,7 +21,7 @@ async def main():
     pygame.display.set_caption("click_through —— 鼠标穿透")
     screen = pygame.display.set_mode(
         (W, H), pygame.display.NOFRAME | pygame.display.TRANSPARENT if has else 0)
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 15)
     small = pygame.font.Font("cjk", 13)
 

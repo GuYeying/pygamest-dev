@@ -31,7 +31,7 @@ def tone_wav(freq=880.0, seconds=0.05, rate=22050, vol=0.2):
 
 async def main():
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 14)
     wav = tone_wav()
     rounds = 0

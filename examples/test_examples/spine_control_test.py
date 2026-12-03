@@ -20,7 +20,7 @@ def chk(name, cond):
 
 async def main():
     screen = pygame.display.set_mode((400, 300))
-    screen.set_camera(pygame.render.game_camera_ortho(400, 300, 400, 300))
+    # camera: default pixel-ortho (per-call camera= omitted)
     data, _ = pygame_spine.load_with_atlas(
         f"{ASSETS}/spineboy-ess.json",
         f"{ASSETS}/spineboy.atlas",

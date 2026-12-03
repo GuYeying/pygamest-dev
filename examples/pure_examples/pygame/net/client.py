@@ -26,7 +26,7 @@ S = {"input": "", "msgs": []}                 # 输入框文本 / 已收到的�
 async def main():
     pygame.display.set_caption("net —— GUI 聊天客户端")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 15)
     small = pygame.font.Font("cjk", 13)
     pygame.key.start_text_input()              # 打开文本输入，才有 TEXTINPUT 事件

@@ -128,8 +128,7 @@ async def main():
 
     # 正交相机（世界 14×8 原点居中 → 800×600 窗口；ortho 签名全 u32）
     cam = pygame.render.game_camera_ortho(14, 8, W, H)
-    screen.set_camera(cam)
-    pygame.render.write_camera_mvp(cam_buf, cam.mvp())  # 静态相机恒定
+    pygame.render.write_camera_mvp(cam_buf, cam.mvp())  # 静态相机恒定（raw 管线自管）
 
     # 每粒子独立 model uniform + bind（记录-回放模型惯例——共享 buf =
     # 全部粒子叠最后粒子位置；惰性扩容跟上注水）
@@ -279,16 +278,16 @@ async def main():
                 dbg_renderer.set_mvp(cam.mvp())
                 t.draw_debug(dbg_renderer, dbg_sink)
 
-            # HUD（段级显式像素相机——v3.1 全显式：米制相机下像素 UI
-            # 须显式切段声明像素域，画毕 clear_camera 交还）
-            pygame.gfxdraw.set_camera(t, pixel_cam)
+            # HUD（米制物理相机下像素 UI 需显式声明像素域——per-call
+            # camera=pixel_cam，无会话切换/交还）
             pygame.gfxdraw.draw_surface(t, cjk.render(
                 f"[fluid2d] 粒子 {count} 方块 {len(drops)} | T 线框={solid_debug} "
-                f"空格=注水 F=投放方块", True, (200, 210, 230)), transform=M.mat4_translation(-388, 288, 0))
+                f"空格=注水 F=投放方块", True, (200, 210, 230)), transform=M.mat4_translation(-388, 288, 0),
+                camera=pixel_cam)
             pygame.gfxdraw.draw_surface(t, cjk.render(
                 f"2D 轴: physics2d + fluid2d（salva2d DC 耦合）",
-                True, (180, 200, 180)), transform=M.mat4_translation(-388, 268, 0))
-            pygame.gfxdraw.clear_camera(t)
+                True, (180, 200, 180)), transform=M.mat4_translation(-388, 268, 0),
+                camera=pixel_cam)
 
         pygame.display.flip()
         clock.tick(0)                      # 跟帧度量（vsync 节拍，get_time 供 accumulator）

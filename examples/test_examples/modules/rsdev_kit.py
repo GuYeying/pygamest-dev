@@ -3,9 +3,9 @@
 # 收拢引擎高级渲染接口（camera_perspective / draw_surface）的必备调用，
 # 收敛成**画布域友好形态**。
 #
-# 核心定约（渲染统一 draw 面）：相机选择是**会话级**——`cam.use(t)`
-# 转发 `t.set_camera(...)`（每会话/每目标独立持有，互不串线）；变换走
-# 顶点 = 会话空间绝对坐标（per-call 矩阵自烘——会话变换已删除）；
+# 核心定约（渲染统一 draw 面）：相机是**per-call 参数**——绘制时直接
+# `pygame.gfxdraw.draw_batch(t, buf, camera=cam.cam)`（缺省 = 像素正交，
+# 无会话状态可漂移）；变换走顶点 = 会话空间绝对坐标（per-call 矩阵自烘）；
 # 坐标系 = **中心原点、y 向上**
 # （2D 正交/3D 透视/物理米制三方同构）。letterbox 呈现由引擎统一施加。
 import pygame
@@ -18,10 +18,6 @@ class Camera2D:
         self.w, self.h = w, h
         self.cam = pygame.render.game_camera_ortho(int(w), int(h), int(w), int(h))
 
-    def use(self, t):
-        """会话相机切换（t = render 会话对象；仅本会话生效）"""
-        pygame.gfxdraw.set_camera(t, self.cam)
-
 
 class Camera3D:
     """3D 透视相机（y 向上右手系，看向 -Z；纵横比恒取画布——三端同源）"""
@@ -30,13 +26,10 @@ class Camera3D:
         self.cam = pygame.render.game_camera_perspective(
             fov, int(w), int(h), int(w), int(h), near, far)
 
-    def use(self, t):
-        pygame.gfxdraw.set_camera(t, self.cam)
 
-
-def use_2d(t, w, h):
-    """回 2D 正交（3D 会话后的标准回切）"""
-    Camera2D(w, h).use(t)
+def use_2d(w, h):
+    """2D 正交相机实例（缺省像素正交已同构，需要显式对象时取用）"""
+    return Camera2D(w, h).cam
 
 
 def fit():

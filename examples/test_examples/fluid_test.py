@@ -226,8 +226,7 @@ async def main():
     cam = pygame.render.game_camera_perspective(
         50.0, W, H, W, H, 0.1, 100.0)
     cam = cam.with_view(fps_view((-4.2, 3.4, 5.8), 36.0, -19.0))
-    screen.set_camera(cam)
-    pygame.render.write_camera_mvp(cam_buf, cam.mvp())  # 静态相机恒定
+    pygame.render.write_camera_mvp(cam_buf, cam.mvp())  # 静态相机恒定（raw 管线自管）
 
     # 每粒子独立 model uniform + bind（记录-回放模型：write 立即生效、
     # draw 回放时读 buffer——共享 buf = 全部粒子叠最后粒子位置；粒子数
@@ -361,16 +360,16 @@ async def main():
                         p.set_bind_group(0, bind_i)
                         p.draw_mesh(cube_mesh)
 
-            # HUD（段级显式像素相机——v3.1 全显式：米制相机下像素 UI
-            # 须显式切段声明像素域，画毕 clear_camera 交还）
-            pygame.gfxdraw.set_camera(rt, pixel_cam)
+            # HUD（米制物理相机下像素 UI 需显式声明像素域——per-call
+            # camera=pixel_cam，无会话切换/交还）
             pygame.gfxdraw.draw_surface(rt, cjk.render(
                 f"[fluid] 粒子 {count} 刚体 {len(drops)} | T solid线框={solid_debug} "
-                f"空格=注水 F=投放刚体", True, (200, 210, 230)), transform=M.mat4_translation(-388, 288, 0))
+                f"空格=注水 F=投放刚体", True, (200, 210, 230)), transform=M.mat4_translation(-388, 288, 0),
+                camera=pixel_cam)
             pygame.gfxdraw.draw_surface(rt, cjk.render(
                 f"调度器: {pp.scheduler_status()}（G 键切 fluid 开关）",
-                True, (180, 200, 180)), transform=M.mat4_translation(-388, 268, 0))
-            pygame.gfxdraw.clear_camera(rt)
+                True, (180, 200, 180)), transform=M.mat4_translation(-388, 268, 0),
+                camera=pixel_cam)
 
         pygame.display.flip()
         if frame == 60:

@@ -79,7 +79,7 @@ async def main():
     solid.step_frame(1.0 / 60.0)
 
     cam = pygame.render.game_camera_ortho(14, 8, 800, 600)
-    screen.set_camera(cam)
+    # 相机只喂 raw 管线（write_camera_mvp）——无会话级相机
     # set_fb_dump(True) 已退役（标定结论收口——逐帧 BMP 全帧取证装备
     # 随偏移场根修完成使命，2026-11-19；需要时 git 历史恢复）
 

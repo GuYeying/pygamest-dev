@@ -312,14 +312,11 @@ async def main():
 
         with screen.render() as rt:
             rt.fill((10, 12, 18))
-            pygame.gfxdraw.set_camera(rt, pixel_cam)
-            pygame.gfxdraw.draw_surface(rt, fluid_comp)
-            pygame.gfxdraw.clear_camera(rt)
-            # HUD（帧号上屏——任何残迹立即显形）
-            pygame.gfxdraw.set_camera(rt, pixel_cam)
+            pygame.gfxdraw.draw_surface(rt, fluid_comp, camera=pixel_cam)
+            # HUD（帧号上屏——任何残迹立即显形；camera per-call）
             pygame.gfxdraw.draw_surface(rt, cjk.render(
-                f"[pipe-test] frame {frame} | 漂移球 ×{n}", True, (190, 210, 235)), transform=M.mat4_translation(-388, 288, 0))
-            pygame.gfxdraw.clear_camera(rt)
+                f"[pipe-test] frame {frame} | 漂移球 ×{n}", True, (190, 210, 235)), transform=M.mat4_translation(-388, 288, 0),
+                camera=pixel_cam)
 
         if frame == 120:
             pygame.image.save(fluid_surf, "_dump_surf.png")

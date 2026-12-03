@@ -26,7 +26,7 @@ SAVE = "io_demo.json"                   # 本案例写出来的存档
 async def main():
     pygame.display.set_caption("io —— 读写 / 分块 / 异步 / JSON")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 13)
 
     def text(t, s, x, y, color=(198, 210, 226)):

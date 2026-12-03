@@ -25,7 +25,7 @@ ASSETS = "../../assets/spineboy"
 async def main():
     pygame.display.set_caption("spine —— 骨架 + atlas 一体加载后画到屏幕上")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 14)
 
     def text(t, s, x, y, color=(210, 220, 235)):

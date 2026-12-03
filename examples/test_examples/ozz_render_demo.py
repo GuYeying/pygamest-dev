@@ -6,7 +6,7 @@ import pygame_ozz
 
 async def main():
     screen = pygame.display.set_mode((800, 600))
-    screen.set_camera(pygame.render.game_camera_ortho(800, 600, 800, 600))
+    # camera: default pixel-ortho (per-call camera= omitted)
     skel = pygame_ozz.demo_skeleton()
     clip = pygame_ozz.demo_clip()
     sampler = clip.sampler()

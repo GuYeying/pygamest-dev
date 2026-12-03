@@ -82,14 +82,12 @@ async def main():
 
         with screen.render() as t:
             t.fill((18, 24, 36))
-            # ① 粒子：切到米制正交相机，逐颗画圆片
-            gfx.set_camera(t, cam)
+            # ① 粒子：米制正交相机随每次绘制传入（per-call camera=）
             for i in range(0, len(positions), 2):
                 gfx.draw_batch(t, dot,
                                transform=pygame.math.mat4_translation(
                                    positions[i], positions[i + 1], 0.0),
-                               color=(70, 140, 235, 235))
-            gfx.clear_camera(t)
+                               color=(70, 140, 235, 235), camera=cam)
             # ② 叠加：刚体轮廓（自己的世界→画布矩阵）
             t.draw_debug(renderer, sink)
         pygame.display.flip()

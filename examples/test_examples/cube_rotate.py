@@ -69,7 +69,7 @@ async def main():
 
     # 显式 camera（阶段一定约——渲染会话必传）
     cam = pygame.render.game_camera_perspective(58.0, 800, 600, 800, 600, 0.1, 300.0)
-    screen.set_camera(cam)
+    # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
 
     ac = pygame.render.access()
 

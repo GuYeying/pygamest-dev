@@ -20,7 +20,7 @@ async def main():
     has = hasattr(pygame.display, "set_tray")
     pygame.display.set_caption("tray —— 系统托盘图标")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 15)
     small = pygame.font.Font("cjk", 13)
 

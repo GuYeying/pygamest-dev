@@ -30,7 +30,7 @@ async def main():
     has_radius = hasattr(pygame.display, "set_corner_radius")
     pygame.display.set_caption("skip_taskbar —— 隐藏任务栏按钮")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 15)
     small = pygame.font.Font("cjk", 13)
 

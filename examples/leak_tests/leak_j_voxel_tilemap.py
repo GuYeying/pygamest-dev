@@ -40,7 +40,7 @@ async def main():
     mesh = ac.mesh(["float32x2"], [0.0, 0.0, 1.0, 0.0, 1.0, 1.0],
                    indices=[0, 1, 2, 0, 2, 1], label="idx_mesh")
     cam = pygame.render.game_camera_ortho(400, 300, 400, 300)
-    screen.set_camera(cam)
+    # 相机只喂 raw 管线（write_camera_mvp）——无会话级相机
 
     while frame < 9000:
         # A) voxelis 编辑/remesh 循环（每 10 帧一轮——mesh 数组重建）

@@ -9,10 +9,8 @@ import pygame_physics as rp
 
 async def main():
     screen = pygame.display.set_mode((800, 600))
-    # **米域相机**（整数米域——game_camera_ortho 参数 int 型；80 ppm
-    # → 10×8m 域。物理 debug 线 = 米坐标：像素正交相机下米坐标直入会
-    # 过小，ai.md 定约"跟随时配米域相机"）
-    screen.set_camera(pygame.render.game_camera_ortho(10, 8, 800, 600))
+    # 物理 debug 线走 raw 管线自持矩阵（米域 80ppm → 10×8m）；gfxdraw
+    # 的 HUD 用下面的 pixel_cam 显式传入
     pixel_cam = pygame.render.game_camera_ortho(800, 600, 800, 600)  # HUD 段用
     cjk = pygame.font.Font("cjk", 20)
     _fail = []
@@ -107,8 +105,12 @@ async def main():
     draw = rp.DebugDraw()                       # 缺省 = 形状 + 接触位
     sink = rp.LineSink()
     renderer = rp.DebugLinesRenderer()
+    # 物理世界坐标是**米**（10×8m 域，80 ppm）——draw_debug 自管矩阵：
+    # 显式 set_mvp 喂米域相机（会话级屏幕相机已退役，跟随口给的是 NDC）
+    meter_cam = pygame.render.game_camera_ortho(10, 8, 800, 600)
+    renderer.set_mvp(meter_cam.mvp())
 
-    label = cjk.render("pygame_physics 落体 + DebugLinesRenderer 叠加通道（原点居中 y↑，跟随 Screen.camera）",
+    label = cjk.render("pygame_physics 落体 + DebugLinesRenderer 叠加通道（原点居中 y↑，显式米域 MVP）",
                        True, (200, 200, 200))
 
     # ── 帧循环（事件 → step → collect → 游戏会话 + t.draw_debug 排程 → flip）
@@ -139,12 +141,11 @@ async def main():
 
         with screen.render() as t:
             t.fill((18, 20, 28))
-            # label = **像素域段**（米制相机下像素 UI 显式切段——
-            # fluid2d_test 正典形态；画毕 clear_camera 交还）
+            # label = **像素域段**（米制相机下像素 UI 显式传 camera——
+            # per-call，无会话切换/交还）
             lw, lh = label.get_size()
-            pygame.gfxdraw.set_camera(t, pixel_cam)
-            pygame.gfxdraw.draw_surface(t, label, transform=pygame.math.mat4_translation( -400 + 8 + lw / 2, 300 - 8 - lh / 2, 0))
-            pygame.gfxdraw.clear_camera(t)
+            pygame.gfxdraw.draw_surface(t, label, transform=pygame.math.mat4_translation( -400 + 8 + lw / 2, 300 - 8 - lh / 2, 0),
+                                        camera=pixel_cam)
             # 会话排程：调试线（与 egui 的 t.draw_ui 同一渲染行为——
             # 会话内调用、flip 时恒在游戏内容之上）
             if frame_no == 0:

@@ -43,7 +43,7 @@ def describe(e):
 async def main():
     pygame.display.set_caption("events —— event / key / touch / gamepad")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 14)
 
     def text(t, s, x, y, color=(198, 210, 226)):

@@ -40,7 +40,7 @@ def tone_wav(freq=880.0, seconds=0.4, rate=22050, vol=0.3):
 async def main():
     pygame.display.set_caption("audio —— mixer 全接口")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 14)
 
     def text(t, s, x, y, color=(198, 210, 226)):

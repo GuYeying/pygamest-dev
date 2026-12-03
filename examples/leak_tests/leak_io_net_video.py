@@ -25,7 +25,7 @@ def rss_mb():
 
 async def main():
     screen = pygame.display.set_mode((640, 360))
-    screen.set_camera(pygame.render.game_camera_ortho(640, 360, 640, 360))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font(None, 24)
     print("[RSS-MARK] begin")
 

@@ -48,7 +48,7 @@ async def main():
     screen = pygame.display.set_mode((400, 300))
     cam0 = pygame.render.game_camera_perspective(
         48.0, 400, 300, 400, 300, 0.1, 300.0)
-    screen.set_camera(cam0)
+    # 相机只喂 raw 管线（write_camera_mvp）——无会话级相机
 
     eye = (8.0, 9.0, 22.0)
     # 镜像点对（关于相机中平面 x=8 对称——yaw=±θ 时 A/B 的 NDC 应

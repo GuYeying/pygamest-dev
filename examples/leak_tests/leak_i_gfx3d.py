@@ -4,7 +4,7 @@
 #   ② shape3d 五件套逐帧重建（sphere/cube/plane/cylinder/cone——几何
 #      生成 + push_geometry 每帧全新顶点流）
 #   ③ polygon3d 平面基三角化 churn（每帧 Newell + 三角化分配）
-#   ④ set_color / clear_camera 状态机 churn
+#   ④ set_color 状态机 churn + 相机 per-call
 # RSS 宿主外采样（tasklist 轮询驱动脚本；进程内 ctypes 在 RustPython
 # 不可用——leak_h 同款定约）。判定：预热后 RSS 漂移阈值。
 # 退出：自动（SUMMARY 停 2 秒）/ ESC。
@@ -40,31 +40,26 @@ async def main():
         with screen.render_depth() as rt:
             rt.fill((10, 11, 18))
 
-            # ④ 状态机 churn（段级相机每帧重设 + 周期性 clear）
-            pygame.gfxdraw.set_camera(rt, cam)
-            if frame % 120 == 0:
-                pygame.gfxdraw.clear_camera(rt)
-                pygame.gfxdraw.set_camera(rt, cam)
-
+            # ④ 相机 churn：每帧每笔绘制显式传 camera（per-call）
             # ② shape3d 逐帧重建（gen_* 每帧全新几何 → draw_batch 统一提交）
             # 地板（plane 渲染缺陷挂账——薄盒替代）
             # cull 由 gen_* 烤进 batch（3D 默认 back），draw_batch 不再收这个 kwarg
             pygame.gfxdraw.draw_batch(
                 rt, pygame.gfxdraw.gen_box([-4.0, -1.5, -4.0], [4.0, -0.5, 4.0]),
-                color=(70, 74, 92))
+                color=(70, 74, 92), camera=cam)
             pygame.gfxdraw.draw_batch(
                 rt, pygame.gfxdraw.gen_box([ca * 1.5 - 0.6, -0.6, sa * 1.5 - 0.6],
                                            [ca * 1.5 + 0.6, 0.6, sa * 1.5 + 0.6]),
-                color=(60, 120, 200))
+                color=(60, 120, 200), camera=cam)
             pygame.gfxdraw.draw_batch(
                 rt, pygame.gfxdraw.gen_sphere(0.8), color=(200, 90, 60),
-                transform=pygame.math.mat4_translation(-2.6, 0.0, 0.5))
+                transform=pygame.math.mat4_translation(-2.6, 0.0, 0.5), camera=cam)
             pygame.gfxdraw.draw_batch(
                 rt, pygame.gfxdraw.gen_cylinder(0.6, 2.0), color=(90, 180, 110),
-                transform=pygame.math.mat4_translation(2.6, 0.0, 0.5))
+                transform=pygame.math.mat4_translation(2.6, 0.0, 0.5), camera=cam)
             pygame.gfxdraw.draw_batch(
                 rt, pygame.gfxdraw.gen_cone(0.6, 1.2), color=(200, 170, 60),
-                transform=pygame.math.mat4_translation(2.6, 1.6, 0.5))
+                transform=pygame.math.mat4_translation(2.6, 1.6, 0.5), camera=cam)
 
             # ③ polygon3d churn（六边形板，顶点随帧微动）
             pts = []
@@ -72,10 +67,9 @@ async def main():
                 a = i / 6.0 * 6.2831853 + angle * 0.3
                 pts += [-1.5 + pygame.math.cos(a) * 0.7, -0.9, 2.2 + pygame.math.sin(a) * 0.7]
             pygame.gfxdraw.draw_batch(rt, pygame.gfxdraw.gen_polygon3d(pts),
-                                      color=(150, 90, 200))
+                                      color=(150, 90, 200), camera=cam)
 
-            # 2D HUD（clear_camera 后正交层——每帧字体渲染 churn）
-            pygame.gfxdraw.clear_camera(rt)
+            # 2D HUD（不传 camera——缺省像素正交层；每帧字体渲染 churn）
             hud = font.render(f"leak_i frame={frame}", True, (150, 170, 150))
             pygame.gfxdraw.draw_surface(rt, hud, transform=pygame.math.mat4_translation(-380, 270, 0))
 
@@ -89,7 +83,7 @@ async def main():
     check("深度会话 churn 2400 帧", True)
     check("shape3d 五件套重建 2400 帧", True)
     check("polygon3d churn 2400 帧", True)
-    check("状态机 churn（set_color/clear_camera）", True)
+    check("状态机 churn（set_color / per-call camera）", True)
     print(f"[SUMMARY] PASS={len(PASS)} FAIL={len(FAIL)} {FAIL or ''}")
 
     last = time.time()

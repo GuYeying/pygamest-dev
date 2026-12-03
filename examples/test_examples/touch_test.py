@@ -5,8 +5,8 @@ import pygame
 
 async def main():
     screen = pygame.display.set_mode((800, 600))
-    screen.set_camera(pygame.render.game_camera_ortho(800, 600, 800, 600))
-    screen.set_camera(pygame.render.game_camera_ortho(800, 600, 800, 600))
+    # camera: default pixel-ortho (per-call camera= omitted)
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font(None, 20)
     finger_count = pygame.touch.get_count()
     touch_pts = []   # 触点轨迹（事件 MOUSEBUTTONDOWN 桌面模拟）

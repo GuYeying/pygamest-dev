@@ -281,7 +281,7 @@ async def main():
 
     cam = pygame.render.game_camera_perspective(50.0, W, H, W, H, 0.1, 200.0)
     cam = cam.with_view(pygame.math.mat4_translation(0.0, -0.35, -5.2))
-    screen.set_camera(cam)
+    # 相机只喂 raw pass（cam.mvp() 直写 bone_cam）——无会话级相机状态
 
     walk_doc, me, skel, rest, c_walk, c_run, c_gun = open_assets()
     # 默认口径：一张权重表说清"腰满、胸六成、上胸四成、头颈不吃"。
@@ -459,8 +459,6 @@ async def main():
                     p.set_pipeline(bone_pipe)
                     p.set_bind_group(0, bone_bind)
                     p.draw_mesh(bone_mesh)
-
-            pygame.gfxdraw.clear_camera(rt)
 
             hud(rt, "blend：walk + run（底，加权） + 持枪（上半身 mask）", 18, H - 28,
                 (150, 220, 255))

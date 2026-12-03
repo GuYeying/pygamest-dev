@@ -32,7 +32,7 @@ ASSETS = "../../assets/3dmodels/bin"        # robot_*.ozz（真实资产，验�
 async def main():
     pygame.display.set_caption("ozz —— 3D 骨骼动画采样")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 14)
 
     def text(t, s, x, y, color=(210, 220, 235)):

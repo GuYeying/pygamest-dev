@@ -557,9 +557,9 @@ async def main():
         with screen.render() as rt:
             rt.fill((10, 12, 18))
             # ── Pass 3：流体合成贴主屏（gfxdraw 像素域 blit——全屏
-            # 800×600 恰好铺满；游戏内容批——与线框/HUD 同序）──
-            pygame.gfxdraw.set_camera(rt, pixel_cam)
-            pygame.gfxdraw.draw_surface(rt, fluid_comp)
+            # 800×600 恰好铺满；游戏内容批——与线框/HUD 同序；camera
+            # per-call，无会话切换）──
+            pygame.gfxdraw.draw_surface(rt, fluid_comp, camera=pixel_cam)
             # 水槽线框（rapier 边界 collect——**每帧**绘制：曾隔帧
             # frame % 2"省带宽"= 30Hz 闪烁，2026-11-19 用户实测根修；
             # sink 每帧局部新建 + vbo/ibo 逐帧覆写）
@@ -568,13 +568,11 @@ async def main():
             dbg_renderer.set_mvp(cam_m.mvp())
             rt.draw_debug_3d(dbg_renderer, sink)
 
-            # HUD（段级显式像素相机——v3.1 全显式：None 段 = NDC，像素
-            # 域必须声明；画毕 clear_camera 交还段状态）
-            pygame.gfxdraw.set_camera(rt, pixel_cam)
+            # HUD（camera=pixel_cam 显式像素域）
             pygame.gfxdraw.draw_surface(rt, cjk.render(
                 f"[3D 流体] 粒子 {count} | 相机 {yaw % 360.0:.0f}° | ESC 退出",
-                True, (190, 210, 235)), transform=M.mat4_translation(-232, 282, 0))
-            pygame.gfxdraw.clear_camera(rt)
+                True, (190, 210, 235)), transform=M.mat4_translation(-232, 282, 0),
+                camera=pixel_cam)
 
         pygame.display.flip()
         await pygame.tasks.yield_now()

@@ -50,7 +50,7 @@ async def short_job(n):
 async def main():
     pygame.display.set_caption("tasks —— 异步任务 vs 同步阻塞")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 14)
 
     def draw(t, s, x, y, color=(210, 220, 235)):

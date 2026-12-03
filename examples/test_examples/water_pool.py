@@ -569,13 +569,12 @@ async def main():
                 cp.set_bind_group(0, bg_b)
                 cp.dispatch(64, 1, 1)
 
-            # HUD
+            # HUD（camera 缺省即像素正交，这里显式给出同一相机）
             pixel_cam = pygame.render.game_camera_ortho(800, 600, 800, 600)
-            pygame.gfxdraw.set_camera(rt, pixel_cam)
             pygame.gfxdraw.draw_surface(rt, cjk.render(
                 f"[water_pool] 球 {len(balls)} 立方 {len(cubes)} | "
-                f"空格丢球 C丢立方 点击丢球 | ESC", True, (200, 220, 240)), transform=M.mat4_translation(-380, 288, 0))
-            pygame.gfxdraw.clear_camera(rt)
+                f"空格丢球 C丢立方 点击丢球 | ESC", True, (200, 220, 240)), transform=M.mat4_translation(-380, 288, 0),
+                camera=pixel_cam)
 
         pygame.display.flip()
         await pygame.tasks.yield_now()

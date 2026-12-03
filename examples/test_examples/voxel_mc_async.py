@@ -3,7 +3,7 @@
 # 稀疏体素地形（VoxWorld 16×16×16 体素/chunk，体素 1.0）+ rapier3d
 # 体素物理（表面 cuboid + 动态方块发射）+ 射线选择（cast_ray 命中 →
 # 删除/放置）+ mesh_builder 法线光照渲染。
-# 优化四点：① GameCamera 显式相机接入（perspective + set_camera 定约
+# 优化四点：① GameCamera 显式相机接入（perspective + raw 管线自管矩阵
 # ——MVP = game.cam.mvp()（world→画布 fit_ndc 内聚）经 write_camera_mvp
 # 的 fit 双乘）② 球渲染/物理尺寸对齐（mesh scale = 2×collider half
 # ——修复"碰撞体积与渲染网格大小不符"）③ 单块顶点语义 probe（mesh
@@ -313,7 +313,7 @@ async def main():
     game.yaw, game.pitch = 0.0, -12.0
     game.cam = pygame.render.game_camera_perspective(
         48.0, 1024, 640, 1024, 640, 0.1, 300.0)
-    screen.set_camera(game.cam)                   # 会话级显式相机（空档自动面）
+    # 相机只喂 raw 管线（write_camera_mvp）——无会话级相机
     cam_buf = ac.buffer(64, label="cam_buf")
     model_buf = ac.buffer(64, label="model_buf")
 

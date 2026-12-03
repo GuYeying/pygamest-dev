@@ -1,6 +1,6 @@
 # leak_h —— 隔离 H：**相机系统重构子系统**（八阶段目标·阶段八）
-# 显式相机 churn（set_game_camera 全局口 / gfxdraw.set_camera 段级口 /
-# GameCamera.resized）+ 管线缓存双路径（同管线命中 / 双管线清 bind 缓存）
+# 相机 churn（per-call camera= 显式传入 / GameCamera.resized / 矩阵自管
+# raw 管线）+ 管线缓存双路径（同管线命中 / 双管线清 bind 缓存）
 # + mesh 创建销毁 churn。进程内 RSS 采样（ctypes psapi / /proc 兜底
 # 0 = 平台不支持时跳过断言）。
 # 退出：自动（跑完 SUMMARY 停 2 秒）/ ESC。
@@ -97,7 +97,7 @@ async def main():
                 cam = cam.with_view(M.mat4_translation(0.0, 0.0, -5.0))
             else:
                 cam = pygame.render.game_camera_ortho(400, 300, 400, 300)
-            screen.set_camera(cam)
+            # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
             _ = cam.resized(401, 301)
             _ = cam.mvp()
             _ = cam.physical_to_logical(10.0, 10.0)

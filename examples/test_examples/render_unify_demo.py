@@ -1,8 +1,8 @@
 # 渲染统一 draw 面验收 demo（per-draw 相机/变换 + 中心原点坐标系）
 #
 # 验收点（对应 starfish/docs/渲染统一draw面设计.md）：
-#   ① Auto2d 兜底：中心原点 2D 图元（不 set_camera——(0,0) 屏幕中心）
-#   ② 会话级正交相机：显式 set_camera 后 2D 图元分段绘制
+#   ① 像素正交缺省：中心原点 2D 图元（不传 camera——(0,0) 屏幕中心）
+#   ② 显式正交相机：per-call camera= 传同一画布正交
 #   ③ 会话级透视相机：3D 空间放置（图片 quad 绕 y 旋转 + 文字牌 id）
 #   ④ 同画布多相机：①②③ 同一 render 会话共存（段级相机切换）
 # 退出：ESC / 关窗
@@ -36,13 +36,12 @@ async def main():
             pygame.gfxdraw.draw_batch(f, pygame.gfxdraw.gen_circle(36), color=(255, 200, 0), transform=pygame.math.mat4_translation(-250, 150, 0))
             pygame.gfxdraw.draw_batch(f, pygame.gfxdraw.gen_rect(120, 80), color=(90, 120, 220), transform=pygame.math.mat4_translation(-270, -20, 0))
 
-            # ② 会话级正交相机（显式）——右侧 2D 圆（同画布分段）
-            pygame.gfxdraw.set_camera(f, pygame.render.game_camera_ortho(800, 600, 800, 600))
-            pygame.gfxdraw.draw_batch(f, pygame.gfxdraw.gen_circle(30), color=(120, 255, 120), transform=pygame.math.mat4_translation(250, 150, 0))
-            pygame.gfxdraw.clear_camera(f)
+            # ② 正交相机（显式，per-call）——右侧 2D 圆（同画布分段）
+            ortho = pygame.render.game_camera_ortho(800, 600, 800, 600)
+            pygame.gfxdraw.draw_batch(f, pygame.gfxdraw.gen_circle(30), color=(120, 255, 120), transform=pygame.math.mat4_translation(250, 150, 0), camera=ortho)
 
-            # ③ 会话级透视相机：3D 空间放置
-            pygame.gfxdraw.set_camera(f, pygame.render.game_camera_perspective(60.0, 800, 600, 800, 600, 0.1, 100.0))
+            # ③ 透视相机：3D 空间放置（per-call camera=）
+            cam3d = pygame.render.game_camera_perspective(60.0, 800, 600, 800, 600, 0.1, 100.0)
 
             # 3a. 贴图 quad 绕 y 轴旋转（billboard 手动可算的历史考量
             #     已剔除——这里直接给世界模型矩阵）
@@ -53,18 +52,17 @@ async def main():
                 @ pygame.math.mat4_scale(60, 60, 60)
             )
             if img is not None:
-                pygame.gfxdraw.draw_surface(f, img, transform=world)
+                pygame.gfxdraw.draw_surface(f, img, transform=world, camera=cam3d)
             else:
                 pygame.gfxdraw.draw_batch(f, pygame.gfxdraw.gen_box(
-                    [-30, -30, -30], [30, 30, 30]), transform=world)
+                    [-30, -30, -30], [30, 30, 30]), transform=world, camera=cam3d)
 
             # 3b. 3D 文字牌（游戏内 id）：文字表面 quad 放进世界
             #     （billboard 手动 = 让牌面朝相机——本 demo 相机固定
             #     看 -Z，恒等姿态即可）
-            pygame.gfxdraw.draw_surface(f, label, transform=pygame.math.mat4_translation(60, 40, -160))
+            pygame.gfxdraw.draw_surface(f, label, transform=pygame.math.mat4_translation(60, 40, -160), camera=cam3d)
 
-            # ④ 回 Auto：中心系十字准星（验证 clear_camera 清除）
-            pygame.gfxdraw.clear_camera(f)
+            # ④ 回像素正交：中心系十字准星（不传 camera 即缺省像素域）
             pygame.gfxdraw.draw_batch(f, pygame.gfxdraw.gen_line(-16, 0, 16, 0), color=(255, 255, 255), transform=pygame.math.mat4_translation(60, 40, -160))
             pygame.gfxdraw.draw_batch(f, pygame.gfxdraw.gen_line(0, -12, 0, 12), transform=pygame.math.mat4_translation(60, 40, -160))
 

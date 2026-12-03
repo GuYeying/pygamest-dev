@@ -70,7 +70,7 @@ async def main():
             rt.fill((14, 16, 24))
             cam = pygame.render.game_camera_perspective(55.0, 800, 600, 800, 600, 0.1, 100.0)
             cam = cam.with_view(M.mat4_translation(0.0, 1.0, -5.0))
-            pygame.gfxdraw.set_camera(rt, cam)
+            # 相机 per-call 传入（无会话状态）
 
             for axis, col in ((0.0, (255, 90, 90)), (1.0, (90, 255, 90)),
                               (2.0, (90, 120, 255))):
@@ -82,9 +82,10 @@ async def main():
                     v = rot.transform_point3(
                         pygame.math.Vector3(M.cos(a) * 1.5, M.sin(a) * 1.5, 0.0))
                     pts += [v.x, v.y, v.z]
-                pygame.gfxdraw.draw_batch(rt, pygame.gfxdraw.gen_polygon3d(pts), color=col)
+                pygame.gfxdraw.draw_batch(rt, pygame.gfxdraw.gen_polygon3d(pts), color=col,
+                                          camera=cam)
 
-            pygame.gfxdraw.clear_camera(rt)
+            # 2D 文字层：不传 camera → 缺省像素正交
             yy = 270
             for line in PASS + FAIL:
                 s = font.render(line, True,

@@ -12,7 +12,7 @@ async def main():
     screen = pygame.display.set_mode((w, h))
     print(f"[probe] set_mode = ({w}, {h}) 窗口化；get_size = {screen.get_size()}")
     # 像素域：显式声明正交相机（不设 = 裸 NDC 直通）
-    screen.set_camera(pygame.render.game_camera_ortho(w, h, w, h))
+    # camera: default pixel-ortho (per-call camera= omitted)
     # 几何预生成一次（VertexBuf 复用——逐帧只提交）
     canvas_outline = pygame.gfxdraw.gen_rect_outline(w, h)
     corner_dot = pygame.gfxdraw.gen_circle(8)

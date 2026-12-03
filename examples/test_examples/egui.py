@@ -215,7 +215,7 @@ class App(egui.UiBase):
 async def main():
     pygame.display.set_caption("gui —— 全组件标准 showcase")
     screen = pygame.display.set_mode((1280, 800), gui=True)
-    screen.set_camera(pygame.render.game_camera_ortho(1280, 800, 1280, 800))
+    # camera: default pixel-ortho (per-call camera= omitted)
     egui.set_font_scale(FONT_SCALE)   # 全局字阶（启动即放大——矢量无损）
     app = App()
     applied = 0
@@ -239,8 +239,7 @@ async def main():
             screen = (pygame.display.set_mode(size, [flags]) if flags
                       else pygame.display.set_mode(size))
             # 像素相机重声明（跨画布相机不跟随——window_mode_test 定约）
-            screen.set_camera(pygame.render.game_camera_ortho(
-                size[0], size[1], size[0], size[1]))
+            # camera: default pixel-ortho (per-call camera= omitted)
             applied += 1
             app.info = f"mode = {name}（应用 {applied} 次）"
             app.mark(f"窗口模式应用 {name}")

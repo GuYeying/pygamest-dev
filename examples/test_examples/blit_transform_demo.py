@@ -11,10 +11,10 @@ import pygame
 
 async def main():
     screen = pygame.display.set_mode((800, 600))
-    screen.set_camera(pygame.render.game_camera_ortho(800, 600, 800, 600))
+    # camera: default pixel-ortho (per-call camera= omitted)
     cjk = pygame.font.Font("cjk", 17)
     title = cjk.render("上半：blit_transform 2D 三联（旋转30°/缩放1.4/水平镜像）· 右侧 transform.rotate 烘焙对照",True, (205, 205, 205))
-    sub = cjk.render("下半：pygame.gfxdraw.set_camera(render, 透视) + blit_transform 空间放置（z=-2.2/-3.2/-4.2 近大远小）",True, (205, 205, 205))
+    sub = cjk.render("下半：pygame.gfxdraw.draw_surface(camera=透视) + blit_transform 空间放置（z=-2.2/-3.2/-4.2 近大远小）",True, (205, 205, 205))
     _fail = []
 
     def st(name, cond):
@@ -24,27 +24,30 @@ async def main():
             _fail.append(name)
             print("[blit-demo] FAIL", name)
 
-    # 源面：离屏画布（非对称图案——红圆在左，镜像可辨）
+    # 源面：离屏画布（非对称图案——红圆在左，镜像可辨）。表面会话与屏幕
+    # 同构：中心原点、y 向上。
     art = pygame.Surface((160, 120))
     with art.render() as t:
         t.fill((125, 125, 125))
 
-        pygame.gfxdraw.draw_batch(t, pygame.gfxdraw.gen_rect_outline(144, 104), color=(80, 200, 90), transform=pygame.math.mat4_translation(80, 60, 0))
+        pygame.gfxdraw.draw_batch(t, pygame.gfxdraw.gen_rect_outline(144, 104), color=(80, 200, 90))
 
-        pygame.gfxdraw.draw_batch(t, pygame.gfxdraw.gen_circle(24), color=(230, 70, 70), transform=pygame.math.mat4_translation(40, 60, 0))
+        pygame.gfxdraw.draw_batch(t, pygame.gfxdraw.gen_circle(24), color=(230, 70, 70),
+                                  transform=pygame.math.mat4_translation(-45, 0, 0))
 
-        pygame.gfxdraw.draw_batch(t, pygame.gfxdraw.gen_line(10, 110, 150, 10), color=(240, 200, 80), wireframe=True, transform=pygame.math.mat4_translation(40, 60, 0))
+        pygame.gfxdraw.draw_batch(t, pygame.gfxdraw.gen_line(-80, 50, 80, -50), color=(240, 200, 80),
+                                  wireframe=True)
 
         # ── draw_batch 正典（2026-11-25 接口破坏定约——参数自包含
         #    单调用，替代 sticky 三口 + push 组合，FFI N+1→1）──
         pygame.gfxdraw.draw_batch(
             t, pygame.gfxdraw.gen_circle_outline(30),
-            transform=pygame.math.mat4_translation(120, 60, 0),
+            transform=pygame.math.mat4_translation(35, 0, 0),
             color=(230, 70, 70, 255),                          # 拓扑随数据（outline 烤入 Lines）
         )
         pygame.gfxdraw.draw_batch(
             t, pygame.gfxdraw.gen_circle(20),
-            transform=pygame.math.mat4_translation(160, 60, 0),  # 变换参数自带
+            transform=pygame.math.mat4_translation(40, -35, 0),  # 变换参数自带
             color=(90, 160, 255, 255),
             wireframe=True,                                    # 线框 one-shot 仅本批
         )
@@ -68,7 +71,7 @@ async def main():
     m_mid = card(0.0, -0.68, -3.2)
     m_far = card(0.9, -0.85, -4.2)
 
-    st("Auto 相机已退役（域分层 v3——显式 set_camera 唯一口）", True)
+    st("相机 per-call（域分层 v3——camera= 逐次传入，无会话状态）", True)
     frame_no = 0
     asserted = False
     while True:
@@ -91,15 +94,14 @@ async def main():
             #pygame.gfxdraw.draw_surface(t, baked, transform=pygame.math.mat4_translation(660, 120, 0))
             pygame.gfxdraw.draw_batch(t, pygame.gfxdraw.gen_rect(800, 3), transform=pygame.math.mat4_translation(400, 301, 0))
 
-        # ── 下半：透视 + 深度会话空间放置（近大远小；会话级 set_camera）──
+        # ── 下半：透视 + 深度会话空间放置（近大远小；per-call camera=）──
         with screen.render_depth() as t:
             if frame_no == 0:
-                st("set_camera 会话级切换", True)
-            pygame.gfxdraw.set_camera(t, cam3d)
-            #pygame.gfxdraw.draw_surface(t, art, transform=m_near)
-            #pygame.gfxdraw.draw_surface(t, art, transform=m_mid)
-            pygame.gfxdraw.draw_surface(t, art, transform=m_far)
-        # 回 2D：下一普通会话开始即 Auto 重置（渲染统一 draw 面定约）
+                st("camera= 逐次传入（无会话状态）", True)
+            #pygame.gfxdraw.draw_surface(t, art, transform=m_near, camera=cam3d)
+            #pygame.gfxdraw.draw_surface(t, art, transform=m_mid, camera=cam3d)
+            pygame.gfxdraw.draw_surface(t, art, transform=m_far, camera=cam3d)
+        # 回 2D：下一会话不传 camera 即缺省像素正交
 
         with screen.render() as t:
             pygame.gfxdraw.draw_surface(t, sub, transform=pygame.math.mat4_translation(14, 306, 0))

@@ -214,7 +214,7 @@ async def main():
 
     # 正交相机（像素域——Tiled 世界系 y-down；game_camera_ortho letterbox）
     cam = pygame.render.game_camera_ortho(768, 512, 768, 512)
-    screen.set_camera(cam)
+    # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
 
     text_cache = {}
 

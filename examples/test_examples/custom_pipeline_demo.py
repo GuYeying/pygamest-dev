@@ -4,10 +4,10 @@
 # 驱动同心波纹扩散——引擎内置绘制[fill/blit/draw]无法实现的逐像素
 # 效果，自定义 WGSL 的价值所在）。
 # ① access() 资源链：Shader/Mesh/BindGroup/Pipeline（安全收参）
-# ② raw_render 相机 = **完全自管**（与全局相机零耦合）：各会话持
+# ② raw_render 相机 = **完全自管**（与 gfxdraw 的 camera= 零耦合）：各会话持
 #    独立 buf + 独立 bind（布局同构共享 pipeline），矩阵经
 #    `ac.write_buffer(cam_buf, cam.mvp())` 直写（write_buffer 特判
-#    收 Mat4）——不 set_camera / 不 write_camera_mvp。
+#    收 Mat4）——不传 camera= / 不 write_camera_mvp。
 # ③ 同帧双会话：大圆盘（自建正交原位）+ 中央小圆盘（自建透视微缩）。
 import pygame
 

@@ -111,7 +111,7 @@ async def main():
         st("无索引更新守卫", True)
 
     cam = pygame.render.game_camera_ortho(400, 300, 400, 300)
-    screen.set_camera(cam)
+    # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
     pygame.render.write_camera_mvp(cam_buf, cam.mvp())
 
     def draw_hud(rt):

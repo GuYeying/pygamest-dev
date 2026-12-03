@@ -164,7 +164,7 @@ async def main():
 
     cam = pygame.render.game_camera_perspective(50.0, W, H, W, H, 0.1, 200.0)
     cam = cam.with_view(M.mat4_translation(0.0, -0.35, -5.2))
-    screen.set_camera(cam)
+    # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
 
     ac = pygame.render.access()
     shader = ac.shader(WGSL, label="skin")
@@ -255,7 +255,7 @@ async def main():
                     p.set_bind_group(0, bind)
                     p.draw_mesh(mesh)
 
-            pygame.gfxdraw.clear_camera(rt)
+            # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
             hud = f"{NAME}  骨={nbones}  进度 {ratio * 100:.0f}%  "
             hud += "暂停" if paused else "播放"
             surf = font.render(hud, True, (214, 220, 236))

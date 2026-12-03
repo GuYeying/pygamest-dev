@@ -16,7 +16,7 @@ S = {"opacity": 1.0, "caps": 0, "tray": False}
 
 async def main():
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 13)
 
     def draw(t, s, x, y, color=(210, 220, 235)):

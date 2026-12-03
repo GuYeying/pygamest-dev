@@ -22,7 +22,7 @@ MP4 = "../assets/video/sample-5s-360p.mp4"
 async def main():
     pygame.display.set_caption("video —— 解码到 Surface 再贴屏")
     screen = pygame.display.set_mode((W, H))
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     font = pygame.font.Font("cjk", 14)
 
     def text(t, s, x, y, color=(210, 220, 235)):

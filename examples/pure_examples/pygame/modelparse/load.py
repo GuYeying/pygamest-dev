@@ -143,11 +143,10 @@ async def main():
 
         with screen.render_depth() as rt:
             rt.fill((12, 13, 22))
-            pygame.gfxdraw.set_camera(rt, cam)
+            # 3D 段：相机 per-call 传入（无会话状态）
             for b in bufs:
                 pygame.gfxdraw.draw_batch(rt, b, color=(150, 190, 255),
-                                          transform=rot, wireframe=wire)
-            pygame.gfxdraw.clear_camera(rt)
+                                          transform=rot, wireframe=wire, camera=cam)
 
             lines = [
                 f"modelparse / polysmelt 0.23 —— {name}",

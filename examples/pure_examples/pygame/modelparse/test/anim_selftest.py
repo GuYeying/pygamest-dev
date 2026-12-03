@@ -200,7 +200,7 @@ async def main():
 
     cam = pygame.render.game_camera_perspective(50.0, W, H, W, H, 0.1, 200.0)
     cam = cam.with_view(M.mat4_translation(0.0, -0.35, -5.2))
-    screen.set_camera(cam)
+    # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
 
     ac = pygame.render.access()
     shader = ac.shader(WGSL, label="skin_shader")
@@ -376,7 +376,7 @@ async def main():
                     p.draw_mesh(g["mesh"])
                 p.pop_debug_group()
 
-            pygame.gfxdraw.clear_camera(rt)
+            # 3D 走 raw 管线自管矩阵；gfxdraw 仅 HUD（缺省像素正交）
             lines = [
                 f"modelparse + ozz 骨骼动画 —— {sc['name']}",
                 f"format={sc['model'].format()}  骨={sc['bones']}  "

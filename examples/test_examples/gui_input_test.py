@@ -220,7 +220,7 @@ class Hud(egui.UiBase):
 async def main():
     pygame.display.set_caption("gui_input_test —— 接口覆盖 + 输入链")
     screen = pygame.display.set_mode((W, H), gui=True)
-    screen.set_camera(pygame.render.game_camera_ortho(W, H, W, H))
+    # camera: default pixel-ortho (per-call camera= omitted)
     egui.set_theme("dark")
     hud = Hud()
 

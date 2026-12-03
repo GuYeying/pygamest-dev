@@ -81,7 +81,7 @@ async def main():
     ac = pygame.render.access()
     cam0 = pygame.render.game_camera_perspective(
         48.0, W, H, W, H, 0.1, 300.0)
-    screen.set_camera(cam0)
+    # 相机只喂 raw 管线（write_camera_mvp）——无会话级相机
 
     cam_buf = ac.buffer(64, label="cam_buf")
     ball_mesh = ac.mesh(["float32x3", "float32x3"], CUBE, label="probe_cube")
