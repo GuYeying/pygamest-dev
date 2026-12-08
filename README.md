@@ -15,8 +15,9 @@
   python 语义：定义 ≠ 调用）
 - **pygame 全内置**：draw/font/image/mixer/mask/transform/… 22 子模块，
   外加 `pygame.egui`（egui 界面）与 `pygame_physics`（rapier 2D/3D）
-- **能力轴 feature 化**：ozz / spine / live2d 动画三库与桌宠三口
-  （click-through / skip-taskbar / tray）按 `--features` 显式裁剪——
+- **能力轴 feature 化**：ozz / spine / live2d 动画三库、桌宠三口
+  （click-through / skip-taskbar / tray）与桌面壁纸（wallopino）按
+  `--features` 显式裁剪——
   未启用的轴连编译都不参与，Python 面 import 即 `ModuleNotFoundError`
   （详见下方[构建](#构建三平台)）
 - **透明窗口**：`set_mode(..., TRANSPARENT | DIRECTX)` 逐像素透明
@@ -65,6 +66,7 @@ async def main():
 | `live2d` | ⬜ | Live2D/Cubism（IP 许可敏感——同上按需） |
 | `full` | ⬜ | stdlib 全量冻结（缺省 = Lib_min 裁剪版，`time`/`sys` 内建不受影响） |
 | `click-through` / `skip-taskbar` / `tray` | ⬜ | 桌宠三口（Win32/macOS/Linux 实装；未启用 = 对应 API 不存在） |
+| `wallopino` | ⬜ | 桌面壁纸（Windows-only——窗口挂 WorkerW/Progman 层，桌面图标背后；未启用 = `import pygame_wallopino` 即 ModuleNotFoundError） |
 
 未启用的轴 = 对应 Python 子模块**不存在**（`import` 即 `ModuleNotFoundError`）——
 能力裁剪在编译期完成，运行期零开销。
