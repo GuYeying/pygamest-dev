@@ -69,6 +69,9 @@ modelparse = ["pygamest/modelparse"]
 tilemap = ["pygamest/tilemap"]
 # multi-window = 多窗口（windows-only——we 白名单编译期把关）
 multi-window = ["pygamest/multi-window"]
+# wallopino = 桌面壁纸（windows-only——窗口挂 WorkerW/Progman 层当动态壁纸；
+# 透传链 wallopino → pygamest/wallopino → pygame_wallopino 适配 crate）
+wallopino = ["pygamest/wallopino"]
 # fluid / fluid2d / fluid3d = 流体物理（salva SPH；fluid2d = salva2d
 # 2D 轴 / fluid3d = fluid 旧名的轴语义正名——两者同义，逐步退役）。
 # ⚠️ fluid2d/fluid3d **入 default**（2026-11-27）：test_examples 里的
